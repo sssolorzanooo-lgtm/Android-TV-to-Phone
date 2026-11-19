@@ -1,10 +1,10 @@
-Android TV to Phone
+**Android TV to Phone**
 
 Turn your Android phone or tablet into a wireless Android TV viewer and remote control.
 Android TV to Phone is an Android application designed to mirror and stream an Android TV's screen directly to your Android phone or tablet over a local Wi-Fi network.
 Using ADB (Android Debug Bridge) and Scrcpy-based streaming protocols, the application provides a direct connection to compatible Android TV devices, allowing users to watch their TV screen remotely while maintaining control through an integrated virtual remote.
 
-Features
+**Features**
 
 •	One-Click Automatic Mirroring: Set up your TV connection once, and simply open the app to automatically connect and start mirroring what's currently displayed on your Android TV. No need to manually reconnect or configure streaming every time.
 •	Perfect for Kitchen Tablets & Android Hubs: Turn a dedicated Android tablet or smart display in your kitchen into a convenient TV viewing station. Instantly view whatever is playing on your living room TV while cooking, preparing meals, doing dishes, or going about your kitchen activities.
@@ -21,7 +21,7 @@ Features
 •	Screen Wake Management: Automatically pause and reconnect streaming based on device screen activity.
 •	Saved Devices: Remember previously connected TVs for convenient access.
 
-Audio Limitations
+**Audio Limitations**
 
 Audio currently plays exclusively through the connected Android TV.
 •	Audio remains on the television during screen mirroring.
@@ -34,7 +34,7 @@ Ideal Use Cases
 •	Dedicated Android Hubs: Install the app on a permanently mounted Android tablet or smart display.
 •	Remote TV Access: View and interact with your Android TV from another room.
 
-Technical Overview
+**Technical Overview**
 
 •	Platform: Android
 •	Language: Kotlin
@@ -45,14 +45,14 @@ Technical Overview
 •	Network: Local Wi-Fi
 •	Minimum Android Version: Android 7.0 (API 24)
 
-Requirements
+**Requirements**
 
 •	Android phone or tablet.
 •	Compatible Android TV device.
 •	Both devices connected to the same local network.
 •	ADB network debugging enabled and authorized, or a compatible Scrcpy server running on the TV.
 
-Project Goal
+**Project Goal**
 
 The goal of Android TV to Phone is to make Android TV accessible from virtually anywhere in your home.
 Whether using your phone on the go or a dedicated tablet mounted in your kitchen, the app provides a convenient way to instantly view and interact with your Android TV.
