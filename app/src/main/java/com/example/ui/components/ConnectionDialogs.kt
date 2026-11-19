@@ -78,6 +78,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -118,6 +120,8 @@ fun DeviceConnectDialog(
     onDismiss: () -> Unit
 ) {
     val isFirstTvSetup = activeDevice.ip.isBlank() && recentDevices.isEmpty()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var ipInput by remember { mutableStateOf(activeDevice.ip) }
     var portInput by remember { mutableStateOf(activeDevice.port.toString()) }
     var nameInput by remember { mutableStateOf(activeDevice.name) }
@@ -125,7 +129,19 @@ fun DeviceConnectDialog(
         mutableStateOf(if (isFirstTvSetup) true else activeDevice.isAutoConnect)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    fun dismissSafely() {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        onDismiss()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            keyboardController?.hide()
+        }
+    }
+
+    Dialog(onDismissRequest = { dismissSafely() }) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = DarkSurface,
@@ -149,7 +165,7 @@ fun DeviceConnectDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Connect Android TV", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = onDismiss) {
+                        IconButton(onClick = { dismissSafely() }) {
                             Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
                         }
                     }
@@ -254,7 +270,7 @@ fun DeviceConnectDialog(
                                     isAutoConnect = autoConnect
                                 )
                                 onConnect(dev)
-                                onDismiss()
+                                dismissSafely()
                             }
                         },
                         enabled = hasIp,
@@ -298,7 +314,7 @@ fun DeviceConnectDialog(
                             device = dev,
                             onClick = {
                                 onConnect(dev.copy(isAutoConnect = autoConnect))
-                                onDismiss()
+                                dismissSafely()
                             }
                         )
                     }
@@ -321,7 +337,7 @@ fun DeviceConnectDialog(
                             device = dev,
                             onClick = {
                                 onConnect(dev)
-                                onDismiss()
+                                dismissSafely()
                             },
                             onDelete = {
                                 onDeleteRecentDevice(dev)
@@ -871,6 +887,8 @@ fun TvKeyboardInputDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var textInput by remember { mutableStateOf("") }
     var isListening by remember { mutableStateOf(false) }
     var voiceStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -883,6 +901,13 @@ fun TvKeyboardInputDialog(
         } catch (_: Exception) {
         }
         isListening = false
+    }
+
+    fun dismissSafely() {
+        stopVoiceInput()
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        onDismiss()
     }
 
     fun startVoiceRecognitionInternal() {
@@ -981,6 +1006,7 @@ fun TvKeyboardInputDialog(
 
     DisposableEffect(Unit) {
         onDispose {
+            keyboardController?.hide()
             try {
                 speechRecognizer?.cancel()
                 speechRecognizer?.destroy()
@@ -990,10 +1016,7 @@ fun TvKeyboardInputDialog(
         }
     }
 
-    Dialog(onDismissRequest = {
-        stopVoiceInput()
-        onDismiss()
-    }) {
+    Dialog(onDismissRequest = { dismissSafely() }) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = DarkSurface,
@@ -1010,10 +1033,7 @@ fun TvKeyboardInputDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Type Text on Android TV", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = {
-                        stopVoiceInput()
-                        onDismiss()
-                    }) {
+                    IconButton(onClick = { dismissSafely() }) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
                     }
                 }
@@ -1031,9 +1051,8 @@ fun TvKeyboardInputDialog(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = {
-                            stopVoiceInput()
                             onSendText(textInput)
-                            onDismiss()
+                            dismissSafely()
                         }),
                         modifier = Modifier.weight(1f).testTag("tv_keyboard_input_field"),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -1050,6 +1069,8 @@ fun TvKeyboardInputDialog(
                                 stopVoiceInput()
                                 voiceStatusMessage = null
                             } else {
+                                focusManager.clearFocus(force = true)
+                                keyboardController?.hide()
                                 val hasMicPermission = ContextCompat.checkSelfPermission(
                                     context,
                                     Manifest.permission.RECORD_AUDIO
@@ -1091,19 +1112,15 @@ fun TvKeyboardInputDialog(
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = {
-                            stopVoiceInput()
-                            onDismiss()
-                        },
+                        onClick = { dismissSafely() },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Cancel", color = TextSecondary)
                     }
                     Button(
                         onClick = {
-                            stopVoiceInput()
                             onSendText(textInput)
-                            onDismiss()
+                            dismissSafely()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = DarkBackground),
                         modifier = Modifier.weight(1f).testTag("send_tv_text_button")

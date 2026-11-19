@@ -110,8 +110,12 @@ fun MainTvMirrorScreen(
     // Toggle immersive system bars in fullscreen
     LaunchedEffect(uiState.isFullscreen) {
         isFullscreenExitVisible = false
-        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
-        val controller = WindowCompat.getInsetsController(window, view)
+        val activity = view.context as? Activity ?: return@LaunchedEffect
+        if (activity.isFinishing || activity.isDestroyed) return@LaunchedEffect
+        val window = activity.window ?: return@LaunchedEffect
+        val targetView = if (view.isAttachedToWindow) view else window.decorView
+        if (!targetView.isAttachedToWindow) return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, targetView)
         if (uiState.isFullscreen) {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
