@@ -1,0 +1,8 @@
+{
+  "name": "Remix TV Mirror",
+  "description": "Auto-connect and mirror Android TV screens to your phone with ultra-low latency scrcpy streaming and remote controls",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

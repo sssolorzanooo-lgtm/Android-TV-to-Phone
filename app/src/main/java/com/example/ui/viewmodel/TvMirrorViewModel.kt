@@ -1,0 +1,829 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.util.Log
+import android.view.Surface
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.model.AspectRatioMode
+import com.example.model.ConnectionState
+import com.example.model.StreamConfig
+import com.example.model.StreamProtocol
+import com.example.model.StreamResolution
+import com.example.model.StreamStats
+import com.example.model.TvDevice
+import com.example.model.TvKey
+import com.example.network.NetworkScanner
+import com.example.network.TvPreferencesManager
+import com.example.stream.AdbCrypto
+import com.example.stream.AdbProtocolClient
+import com.example.stream.DemoStreamGenerator
+import com.example.stream.H264Decoder
+import com.example.stream.ScrcpyDirectSocketClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class TvMirrorUiState(
+    val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
+    val statusMessage: String = "Ready to connect",
+    val activeDevice: TvDevice = TvDevice("192.168.1.105", 5555, "Android TV"),
+    val recentDevices: List<TvDevice> = emptyList(),
+    val discoveredDevices: List<TvDevice> = emptyList(),
+    val isScanning: Boolean = false,
+    val streamStats: StreamStats = StreamStats(),
+    val streamConfig: StreamConfig = StreamConfig(),
+    val isRemoteVisible: Boolean = true,
+    val isFullscreen: Boolean = false,
+    val showStatsHud: Boolean = false,
+    val isSettingsOpen: Boolean = false,
+    val isGuideOpen: Boolean = false,
+    val isKeyboardInputOpen: Boolean = false,
+    val localIp: String = "192.168.1.x",
+    val isDemoMode: Boolean = false,
+    val isStillWatchingPromptVisible: Boolean = false,
+    val stillWatchingRemainingSeconds: Int = TvMirrorViewModel.STILL_WATCHING_COUNTDOWN_SECONDS,
+    val connectionLogs: List<String> = emptyList()
+)
+
+class TvMirrorViewModel(application: Application) : AndroidViewModel(application) {
+    companion object {
+        const val STILL_WATCHING_COUNTDOWN_SECONDS = 120
+    }
+    private val TAG = "TvMirrorViewModel"
+    private val prefsManager = TvPreferencesManager(application)
+    private val scanner = NetworkScanner(application)
+    private val adbCrypto = AdbCrypto(application)
+
+    private val _uiState = MutableStateFlow(
+        TvMirrorUiState(
+            activeDevice = prefsManager.getSavedDevice(),
+            recentDevices = prefsManager.getRecentDevices(),
+            streamConfig = prefsManager.getStreamConfig(),
+            showStatsHud = prefsManager.getStreamConfig().showStatsHud,
+            localIp = scanner.getLocalIpAddress() ?: "Wi-Fi not connected"
+        )
+    )
+    val uiState: StateFlow<TvMirrorUiState> = _uiState.asStateFlow()
+
+    private var connectJob: Job? = null
+    private var scanJob: Job? = null
+    private var reconnectJob: Job? = null
+    private var initialAutoConnectJob: Job? = null
+    private var inactivityJob: Job? = null
+    private var stillWatchingCountdownJob: Job? = null
+    internal var idleMinuteMillis: Long = 60_000L
+    internal var countdownTickMillis: Long = 1_000L
+    private var isUserManualDisconnect: Boolean = false
+    private var isPausedForScreenOff: Boolean = false
+    private var isAppInForeground: Boolean = true
+    private var surfaceDestroyedWhileStreaming: Boolean = false
+    private var wasDemoModeBeforePause: Boolean = false
+    private var pausedDevice: TvDevice? = null
+    private var adbClient: AdbProtocolClient? = null
+    private var scrcpyClient: ScrcpyDirectSocketClient? = null
+    private var h264Decoder: H264Decoder? = null
+    private var demoGenerator: DemoStreamGenerator? = null
+    private var currentSurface: Surface? = null
+    private var streamSourceWidth: Int? = null
+    private var streamSourceHeight: Int? = null
+
+    private val keyguardManager = application.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> onDeviceScreenOff()
+                Intent.ACTION_SCREEN_ON -> {
+                    if (isAppInForeground && keyguardManager?.isKeyguardLocked != true) {
+                        onDeviceScreenOn()
+                    }
+                }
+                Intent.ACTION_USER_PRESENT -> {
+                    if (isAppInForeground && keyguardManager?.isKeyguardLocked != true) {
+                        onDeviceScreenOn()
+                    }
+                }
+            }
+        }
+    }
+
+    private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val manager = application.getSystemService(VibratorManager::class.java)
+        manager?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        application.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? Vibrator
+    }
+
+    init {
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        try {
+            application.registerReceiver(screenStateReceiver, screenFilter)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to register screen state receiver: ${e.message}")
+        }
+
+        log("TV Mirror initialized. Saved target: ${_uiState.value.activeDevice.ip}:${_uiState.value.activeDevice.port}")
+        val runningInEmulator = isEmulator()
+        if (runningInEmulator) {
+            log("Running in emulator environment (${_uiState.value.localIp}). Starting interactive Demo TV mode.")
+            viewModelScope.launch {
+                delay(300)
+                startDemoMode()
+            }
+        } else if (_uiState.value.streamConfig.autoConnectOnLaunch) {
+            initialAutoConnectJob = viewModelScope.launch {
+                delay(600) // Brief delay for surface attachment
+                if (_uiState.value.connectionState == ConnectionState.DISCONNECTED &&
+                    !isUserManualDisconnect &&
+                    !isPausedForScreenOff &&
+                    !_uiState.value.isDemoMode
+                ) {
+                    connectToDevice(_uiState.value.activeDevice)
+                }
+            }
+        }
+    }
+
+    private fun isEmulator(): Boolean {
+        return (Build.FINGERPRINT.startsWith("generic")
+                || Build.FINGERPRINT.startsWith("unknown")
+                || Build.MODEL.contains("google_sdk")
+                || Build.MODEL.contains("Emulator")
+                || Build.MODEL.contains("Android SDK built for x86")
+                || Build.HARDWARE.contains("goldfish")
+                || Build.HARDWARE.contains("ranchu")
+                || _uiState.value.localIp.startsWith("10.0.2."))
+    }
+
+    fun onSurfaceAvailable(surface: Surface) {
+        currentSurface = surface
+        log("Display surface ready")
+        if (_uiState.value.isDemoMode) {
+            surfaceDestroyedWhileStreaming = false
+            demoGenerator?.stop()
+            demoGenerator = DemoStreamGenerator(surface) { stats ->
+                _uiState.update { it.copy(streamStats = stats) }
+            }.apply { start() }
+        } else if (_uiState.value.connectionState == ConnectionState.CONNECTED_STREAMING) {
+            if (surfaceDestroyedWhileStreaming && !isPausedForScreenOff) {
+                surfaceDestroyedWhileStreaming = false
+                log("Surface recreated while streaming; reconnecting for a fresh keyframe")
+                connectToDevice(_uiState.value.activeDevice)
+            } else {
+                initDecoder(surface)
+            }
+        }
+    }
+
+    fun onSurfaceDestroyed() {
+        if (!isPausedForScreenOff && !_uiState.value.isDemoMode &&
+            _uiState.value.connectionState == ConnectionState.CONNECTED_STREAMING
+        ) {
+            surfaceDestroyedWhileStreaming = true
+        }
+        currentSurface = null
+        h264Decoder?.release()
+        h264Decoder = null
+        demoGenerator?.stop()
+        demoGenerator = null
+    }
+
+    private fun initDecoder(surface: Surface) {
+        h264Decoder?.release()
+        val config = _uiState.value.streamConfig
+        val targetWidth = streamSourceWidth ?: config.resolution.width
+        val targetHeight = streamSourceHeight ?: config.resolution.height
+        h264Decoder = H264Decoder(surface) { stats ->
+            _uiState.update { it.copy(streamStats = stats) }
+        }.apply {
+            init(targetWidth, targetHeight)
+        }
+    }
+
+    fun connectToDevice(device: TvDevice) {
+        initialAutoConnectJob?.cancel()
+        initialAutoConnectJob = null
+        isUserManualDisconnect = false
+        isPausedForScreenOff = false
+        surfaceDestroyedWhileStreaming = false
+        wasDemoModeBeforePause = false
+        pausedDevice = null
+        streamSourceWidth = null
+        streamSourceHeight = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        disconnect()
+        _uiState.update {
+            it.copy(
+                activeDevice = device,
+                connectionState = ConnectionState.CONNECTING,
+                statusMessage = "Connecting to ${device.ip}:${device.port}...",
+                isDemoMode = false
+            )
+        }
+        prefsManager.saveDevice(device)
+        _uiState.update { it.copy(recentDevices = prefsManager.getRecentDevices()) }
+
+        connectJob = viewModelScope.launch(Dispatchers.IO) {
+            log("Attempting connection to ${device.ip}:${device.port}")
+            val config = _uiState.value.streamConfig
+
+            // Check if user chose Scrcpy direct or ADB
+            if (device.port == 27183 || config.protocol == StreamProtocol.SCRCPY_DIRECT_SOCKET) {
+                connectViaScrcpySocket(device)
+            } else {
+                connectViaAdb(device)
+            }
+        }
+    }
+
+    private suspend fun connectViaAdb(device: TvDevice) {
+        adbClient = AdbProtocolClient(
+            context = getApplication(),
+            crypto = adbCrypto,
+            onStateChanged = { state, msg ->
+                if (isPausedForScreenOff) return@AdbProtocolClient
+                log("ADB: $msg")
+                val autoFs = _uiState.value.streamConfig.autoFullscreenOnConnect
+                _uiState.update {
+                    it.copy(
+                        connectionState = state,
+                        statusMessage = msg,
+                        isFullscreen = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) true else it.isFullscreen,
+                        isRemoteVisible = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) false else it.isRemoteVisible
+                    )
+                }
+                if (state == ConnectionState.CONNECTED_STREAMING) {
+                    reconnectJob?.cancel()
+                    reconnectJob = null
+                    resetInactivityTimer()
+                    if (currentSurface != null) {
+                        initDecoder(currentSurface!!)
+                    }
+                } else if ((state == ConnectionState.ERROR || state == ConnectionState.DISCONNECTED) && !isUserManualDisconnect) {
+                    cancelInactivityTimers()
+                    triggerAutoReconnect()
+                }
+            },
+            onVideoDataReceived = { bytes, offset, length ->
+                h264Decoder?.feedNalUnit(bytes, offset, length)
+            }
+        )
+
+        val config = _uiState.value.streamConfig
+        adbClient?.connectAndStream(
+            ip = device.ip,
+            port = device.port,
+            width = config.resolution.width,
+            height = config.resolution.height,
+            bitrateMbps = config.bitrateMbps
+        )
+    }
+
+    private suspend fun connectViaScrcpySocket(device: TvDevice) {
+        scrcpyClient = ScrcpyDirectSocketClient(
+            onStateChanged = { state, msg ->
+                if (isPausedForScreenOff) return@ScrcpyDirectSocketClient
+                log("Scrcpy: $msg")
+                val autoFs = _uiState.value.streamConfig.autoFullscreenOnConnect
+                _uiState.update {
+                    it.copy(
+                        connectionState = state,
+                        statusMessage = msg,
+                        isFullscreen = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) true else it.isFullscreen,
+                        isRemoteVisible = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) false else it.isRemoteVisible
+                    )
+                }
+                if (state == ConnectionState.CONNECTED_STREAMING) {
+                    reconnectJob?.cancel()
+                    reconnectJob = null
+                    resetInactivityTimer()
+                    if (currentSurface != null) {
+                        initDecoder(currentSurface!!)
+                    }
+                } else if ((state == ConnectionState.ERROR || state == ConnectionState.DISCONNECTED) && !isUserManualDisconnect) {
+                    cancelInactivityTimers()
+                    triggerAutoReconnect()
+                }
+            },
+            onVideoDataReceived = { bytes, isConfig, isKeyframe ->
+                h264Decoder?.feedScrcpyPacket(bytes, isConfig, isKeyframe)
+            },
+            onHeaderParsed = { header ->
+                if (header.width > 0 && header.height > 0) {
+                    streamSourceWidth = header.width
+                    streamSourceHeight = header.height
+                }
+                log("Scrcpy server: ${header.deviceName} (${header.width}x${header.height})")
+            }
+        )
+        scrcpyClient?.connectAndStream(device.ip, device.port)
+    }
+
+    private fun triggerAutoReconnect() {
+        if (isUserManualDisconnect || isPausedForScreenOff || !_uiState.value.streamConfig.autoReconnect || _uiState.value.isDemoMode) {
+            return
+        }
+        if (reconnectJob?.isActive == true) return
+
+        reconnectJob = viewModelScope.launch {
+            var attempt = 1
+            while (!isUserManualDisconnect && !isPausedForScreenOff && _uiState.value.streamConfig.autoReconnect && !_uiState.value.isDemoMode) {
+                delay(3000)
+                if (isUserManualDisconnect || isPausedForScreenOff || !_uiState.value.streamConfig.autoReconnect || _uiState.value.isDemoMode) break
+
+                log("Auto-reconnect attempt #$attempt...")
+                _uiState.update {
+                    it.copy(
+                        connectionState = ConnectionState.CONNECTING,
+                        statusMessage = "Connection lost. Reconnecting to ${it.activeDevice.name} (attempt #$attempt)..."
+                    )
+                }
+
+                val device = _uiState.value.activeDevice
+                val config = _uiState.value.streamConfig
+                withContext(Dispatchers.IO) {
+                    try {
+                        if (device.port == 27183 || config.protocol == StreamProtocol.SCRCPY_DIRECT_SOCKET) {
+                            connectViaScrcpySocket(device)
+                        } else {
+                            connectViaAdb(device)
+                        }
+                    } catch (e: Exception) {
+                        log("Auto-reconnect attempt #$attempt error: ${e.message}")
+                    }
+                }
+
+                delay(2000)
+                if (_uiState.value.connectionState == ConnectionState.CONNECTED_STREAMING) {
+                    log("Auto-reconnect successfully restored stream")
+                    break
+                }
+                attempt++
+            }
+        }
+    }
+
+    fun startDemoMode() {
+        initialAutoConnectJob?.cancel()
+        initialAutoConnectJob = null
+        isUserManualDisconnect = true
+        isPausedForScreenOff = false
+        surfaceDestroyedWhileStreaming = false
+        wasDemoModeBeforePause = false
+        pausedDevice = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        disconnect()
+        _uiState.update {
+            it.copy(
+                isDemoMode = true,
+                connectionState = ConnectionState.CONNECTED_STREAMING,
+                statusMessage = "Simulated Android TV Mode (Interactive)",
+                activeDevice = it.activeDevice.copy(name = "Demo Android TV (Interactive)", model = "Simulated Stream")
+            )
+        }
+        log("Started Interactive Demo TV simulation")
+        resetInactivityTimer()
+        val surface = currentSurface
+        if (surface != null) {
+            demoGenerator?.stop()
+            demoGenerator = DemoStreamGenerator(surface) { stats ->
+                _uiState.update { it.copy(streamStats = stats) }
+            }.apply { start() }
+        }
+    }
+
+    fun onAppBackgrounded(isScreenOff: Boolean = false) {
+        isAppInForeground = false
+        if (isScreenOff && !_uiState.value.streamConfig.disconnectOnScreenOff) {
+            return
+        }
+        pauseActiveSession(
+            statusMessage = if (isScreenOff) {
+                "Disconnected while screen is off to save battery (auto-reconnects on unlock)"
+            } else {
+                "Disconnected while app is in background (auto-reconnects on return)"
+            },
+            logMessage = if (isScreenOff) {
+                "Device screen turned off. Cleanly disconnected TV stream."
+            } else {
+                "App moved to background. Cleanly disconnected TV stream."
+            }
+        )
+    }
+
+    fun onAppForegrounded() {
+        isAppInForeground = true
+        if (keyguardManager?.isKeyguardLocked == true) {
+            return
+        }
+        resumePausedSession("App visible & unlocked. Reconnecting stream...")
+    }
+
+    fun onDeviceScreenOff() {
+        if (!_uiState.value.streamConfig.disconnectOnScreenOff) {
+            return
+        }
+        pauseActiveSession(
+            statusMessage = "Disconnected while screen is off to save battery (auto-reconnects on unlock)",
+            logMessage = "Device screen turned off. Cleanly disconnected TV stream."
+        )
+    }
+
+    fun onDeviceScreenOn() {
+        if (!isAppInForeground || keyguardManager?.isKeyguardLocked == true) return
+        resumePausedSession("Device unlocked with app visible. Reconnecting stream...")
+    }
+
+    private fun pauseActiveSession(statusMessage: String, logMessage: String) {
+        if (isPausedForScreenOff) return
+        val state = _uiState.value.connectionState
+        val hasActiveSession = state == ConnectionState.CONNECTED_STREAMING ||
+            state == ConnectionState.CONNECTING ||
+            state == ConnectionState.AUTHENTICATING ||
+            state == ConnectionState.SCANNING ||
+            reconnectJob?.isActive == true
+
+        if (!hasActiveSession || (isUserManualDisconnect && !_uiState.value.isDemoMode)) {
+            return
+        }
+
+        isPausedForScreenOff = true
+        surfaceDestroyedWhileStreaming = false
+        wasDemoModeBeforePause = _uiState.value.isDemoMode
+        pausedDevice = _uiState.value.activeDevice
+
+        cancelInactivityTimers()
+        initialAutoConnectJob?.cancel()
+        initialAutoConnectJob = null
+        connectJob?.cancel()
+        connectJob = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        adbClient?.close()
+        adbClient = null
+        scrcpyClient?.close()
+        scrcpyClient = null
+        h264Decoder?.release()
+        h264Decoder = null
+        demoGenerator?.stop()
+        demoGenerator = null
+
+        _uiState.update {
+            it.copy(
+                connectionState = ConnectionState.PAUSED,
+                statusMessage = statusMessage,
+                streamStats = StreamStats(),
+                isStillWatchingPromptVisible = false,
+                stillWatchingRemainingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+            )
+        }
+        log(logMessage)
+    }
+
+    private fun resumePausedSession(logMessage: String) {
+        if (!isPausedForScreenOff) return
+        isPausedForScreenOff = false
+        surfaceDestroyedWhileStreaming = false
+        val wasDemo = wasDemoModeBeforePause
+        val targetDevice = pausedDevice ?: _uiState.value.activeDevice
+        wasDemoModeBeforePause = false
+        pausedDevice = null
+
+        log(logMessage)
+        if (wasDemo) {
+            startDemoMode()
+        } else {
+            connectToDevice(targetDevice)
+        }
+    }
+
+    fun reconnectNow() {
+        reportUserInteraction()
+        if (isPausedForScreenOff) {
+            resumePausedSession("Manual reconnect requested.")
+        } else if (_uiState.value.isDemoMode) {
+            startDemoMode()
+        } else {
+            connectToDevice(_uiState.value.activeDevice)
+        }
+    }
+
+    fun reportUserInteraction() {
+        val state = _uiState.value
+        if (state.isStillWatchingPromptVisible) return
+        if (state.connectionState == ConnectionState.CONNECTED_STREAMING && state.streamConfig.inactivityPauseEnabled) {
+            resetInactivityTimer()
+        }
+    }
+
+    fun confirmStillWatching() {
+        cancelInactivityTimers()
+        log("Viewer confirmed still watching. Reset inactivity timer.")
+        resetInactivityTimer()
+    }
+
+    fun pauseForInactivity() {
+        cancelInactivityTimers()
+        pauseActiveSession(
+            statusMessage = "Paused due to inactivity so device can sleep (auto-reconnects on wake/unlock)",
+            logMessage = "Paused stream due to inactivity so device can sleep."
+        )
+    }
+
+    private fun cancelInactivityTimers(hidePrompt: Boolean = true) {
+        inactivityJob?.cancel()
+        inactivityJob = null
+        stillWatchingCountdownJob?.cancel()
+        stillWatchingCountdownJob = null
+        if (hidePrompt && (_uiState.value.isStillWatchingPromptVisible ||
+                _uiState.value.stillWatchingRemainingSeconds != STILL_WATCHING_COUNTDOWN_SECONDS)
+        ) {
+            _uiState.update {
+                it.copy(
+                    isStillWatchingPromptVisible = false,
+                    stillWatchingRemainingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+                )
+            }
+        }
+    }
+
+    private fun resetInactivityTimer() {
+        inactivityJob?.cancel()
+        inactivityJob = null
+        stillWatchingCountdownJob?.cancel()
+        stillWatchingCountdownJob = null
+        if (_uiState.value.isStillWatchingPromptVisible) {
+            _uiState.update {
+                it.copy(
+                    isStillWatchingPromptVisible = false,
+                    stillWatchingRemainingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+                )
+            }
+        }
+
+        val state = _uiState.value
+        if (!state.streamConfig.inactivityPauseEnabled ||
+            state.connectionState != ConnectionState.CONNECTED_STREAMING ||
+            isPausedForScreenOff
+        ) {
+            return
+        }
+
+        val timeoutMinutes = state.streamConfig.inactivityTimeoutMinutes.coerceIn(1, 180)
+        inactivityJob = viewModelScope.launch {
+            delay(timeoutMinutes * idleMinuteMillis)
+            if (_uiState.value.connectionState == ConnectionState.CONNECTED_STREAMING &&
+                _uiState.value.streamConfig.inactivityPauseEnabled &&
+                !isPausedForScreenOff
+            ) {
+                startStillWatchingCountdown()
+            }
+        }
+    }
+
+    private fun startStillWatchingCountdown() {
+        stillWatchingCountdownJob?.cancel()
+        _uiState.update {
+            it.copy(
+                isStillWatchingPromptVisible = true,
+                stillWatchingRemainingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+            )
+        }
+        log("No user interaction detected. Asking 'Are you still watching?' (2 min countdown).")
+        stillWatchingCountdownJob = viewModelScope.launch {
+            for (remaining in (STILL_WATCHING_COUNTDOWN_SECONDS - 1) downTo 0) {
+                delay(countdownTickMillis)
+                if (!_uiState.value.isStillWatchingPromptVisible ||
+                    _uiState.value.connectionState != ConnectionState.CONNECTED_STREAMING
+                ) {
+                    return@launch
+                }
+                _uiState.update { it.copy(stillWatchingRemainingSeconds = remaining) }
+                if (remaining == 0) {
+                    pauseForInactivity()
+                    return@launch
+                }
+            }
+        }
+    }
+
+    fun userDisconnect() {
+        isUserManualDisconnect = true
+        isPausedForScreenOff = false
+        surfaceDestroyedWhileStreaming = false
+        wasDemoModeBeforePause = false
+        pausedDevice = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        disconnect()
+    }
+
+    fun deleteRecentDevice(device: TvDevice) {
+        prefsManager.removeRecentDevice(device.ip)
+        _uiState.update { it.copy(recentDevices = prefsManager.getRecentDevices()) }
+        log("Deleted recent device: ${device.name} (${device.ip})")
+    }
+
+    fun disconnect() {
+        initialAutoConnectJob?.cancel()
+        initialAutoConnectJob = null
+        cancelInactivityTimers()
+        connectJob?.cancel()
+        connectJob = null
+        adbClient?.close()
+        adbClient = null
+        scrcpyClient?.close()
+        scrcpyClient = null
+        h264Decoder?.release()
+        h264Decoder = null
+        demoGenerator?.stop()
+        demoGenerator = null
+
+        _uiState.update {
+            it.copy(
+                connectionState = ConnectionState.DISCONNECTED,
+                statusMessage = "Disconnected",
+                isDemoMode = false,
+                streamStats = StreamStats(),
+                isStillWatchingPromptVisible = false,
+                stillWatchingRemainingSeconds = STILL_WATCHING_COUNTDOWN_SECONDS
+            )
+        }
+        log("Session disconnected")
+    }
+
+    fun scanSubnet() {
+        scanJob?.cancel()
+        _uiState.update {
+            it.copy(
+                isScanning = true,
+                discoveredDevices = emptyList(),
+                statusMessage = "Scanning Wi-Fi subnet for Android TVs..."
+            )
+        }
+        log("Subnet scan started on local network")
+
+        scanJob = viewModelScope.launch {
+            val found = scanner.scanLocalSubnet { dev ->
+                _uiState.update { current ->
+                    val updated = (current.discoveredDevices + dev).distinctBy { it.ip }
+                    current.copy(discoveredDevices = updated)
+                }
+                log("Found device: ${dev.name} at ${dev.ip}:${dev.port} (${dev.latencyMs}ms)")
+            }
+            _uiState.update {
+                it.copy(
+                    isScanning = false,
+                    statusMessage = if (found.isEmpty()) "No TVs found on local subnet. Check TV IP in Network Settings." else "Scan complete. Found ${found.size} TV(s)."
+                )
+            }
+        }
+    }
+
+    fun sendTvKey(key: TvKey) {
+        reportUserInteraction()
+        triggerHaptic()
+        log("Remote key: ${key.description} (${key.code})")
+        if (_uiState.value.isDemoMode) {
+            demoGenerator?.handleKey(key)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            adbClient?.executeCommand("input keyevent ${key.code}")
+            scrcpyClient?.sendKey(key.code)
+        }
+    }
+
+    fun sendTouchTap(normX: Float, normY: Float) {
+        reportUserInteraction()
+        if (!_uiState.value.streamConfig.touchEnabled) return
+        triggerHaptic()
+        val stats = _uiState.value.streamStats
+        val tvX = (normX * stats.width).toInt().coerceIn(0, stats.width)
+        val tvY = (normY * stats.height).toInt().coerceIn(0, stats.height)
+        log("Touch tap at TV coordinates: ($tvX, $tvY)")
+
+        if (_uiState.value.isDemoMode) {
+            demoGenerator?.handleTap(normX, normY)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            adbClient?.executeCommand("input tap $tvX $tvY")
+        }
+    }
+
+    fun sendTextToTv(text: String) {
+        reportUserInteraction()
+        if (text.isBlank()) return
+        log("Typing text to TV: \"$text\"")
+        val escaped = text.replace(" ", "%s").replace("\"", "\\\"")
+        viewModelScope.launch(Dispatchers.IO) {
+            adbClient?.executeCommand("input text \"$escaped\"")
+        }
+    }
+
+    fun launchAppOnTv(packageName: String) {
+        reportUserInteraction()
+        triggerHaptic()
+        log("Launching app on TV: $packageName")
+        viewModelScope.launch(Dispatchers.IO) {
+            adbClient?.executeCommand("monkey -p $packageName -c android.intent.category.LAUNCHER 1")
+        }
+    }
+
+    fun updateConfig(config: StreamConfig) {
+        _uiState.update { it.copy(streamConfig = config, showStatsHud = config.showStatsHud) }
+        prefsManager.saveStreamConfig(config)
+        if (config.inactivityPauseEnabled) {
+            resetInactivityTimer()
+        } else {
+            cancelInactivityTimers()
+        }
+        log("Updated stream config: ${config.resolution.label}, ${config.bitrateMbps} Mbps, HUD: ${config.showStatsHud}, AutoReconnect: ${config.autoReconnect}, IdlePause: ${config.inactivityPauseEnabled} (${config.inactivityTimeoutMinutes}m)")
+    }
+
+    fun toggleRemote() {
+        reportUserInteraction()
+        triggerHaptic()
+        _uiState.update { it.copy(isRemoteVisible = !it.isRemoteVisible) }
+    }
+
+    fun toggleFullscreen() {
+        reportUserInteraction()
+        triggerHaptic()
+        _uiState.update { it.copy(isFullscreen = !it.isFullscreen) }
+    }
+
+    fun toggleStatsHud() {
+        reportUserInteraction()
+        val newHud = !_uiState.value.showStatsHud
+        _uiState.update { it.copy(showStatsHud = newHud) }
+        val updatedConfig = _uiState.value.streamConfig.copy(showStatsHud = newHud)
+        prefsManager.saveStreamConfig(updatedConfig)
+    }
+
+    fun setSettingsOpen(open: Boolean) {
+        reportUserInteraction()
+        _uiState.update { it.copy(isSettingsOpen = open) }
+    }
+
+    fun setGuideOpen(open: Boolean) {
+        reportUserInteraction()
+        _uiState.update { it.copy(isGuideOpen = open) }
+    }
+
+    fun setKeyboardInputOpen(open: Boolean) {
+        reportUserInteraction()
+        _uiState.update { it.copy(isKeyboardInputOpen = open) }
+    }
+
+    private fun triggerHaptic() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator?.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(20)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun log(msg: String) {
+        Log.d(TAG, msg)
+        _uiState.update {
+            val logs = (listOf("[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}] $msg") + it.connectionLogs).take(40)
+            it.copy(connectionLogs = logs)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        try {
+            getApplication<Application>().unregisterReceiver(screenStateReceiver)
+        } catch (_: Exception) {}
+        disconnect()
+    }
+}
