@@ -13,6 +13,8 @@ Using ADB (Android Debug Bridge) and Scrcpy-based streaming protocols, the appli
 
 - **Perfect for Kitchen Tablets & Android Hubs:** Turn a dedicated Android tablet or smart display in your kitchen into a convenient TV viewing station. Instantly view whatever is playing on your living room TV while cooking, preparing meals, doing dishes, or going about your kitchen activities.
 
+- **Inactivity Protection:** Configurable idle timer with a "Still Watching?" prompt to pause unattended streaming sessions.
+
 - **Wireless Screen Mirroring:** Stream your Android TV display directly to your phone or tablet over Wi-Fi.
 
 - **ADB & Scrcpy Support:** Supports ADB screen recording and direct Scrcpy socket streaming.
@@ -21,15 +23,13 @@ Using ADB (Android Debug Bridge) and Scrcpy-based streaming protocols, the appli
 
 - **Adjustable Streaming Quality:** Choose between 480p, 720p, and 1080p resolutions.
 
-- **Custom Bitrate:** Adjust streaming bitrate to balance image quality and network performance.
+- **Custom Bitrate:** Adjust streaming bitrate to balance image quality and network performance. A bitrate of **4 Mbps is recommended**.
 
 - **Fullscreen Mode:** Enjoy an immersive viewing experience.
 
 - **Performance Monitoring:** Optional real-time statistics displaying FPS, bitrate, resolution, and latency.
 
 - **Automatic Reconnection:** Reconnect to previously paired devices when connections are interrupted.
-
-- **Inactivity Protection:** Configurable idle timer with a "Still Watching?" prompt to pause unattended streaming sessions.
 
 - **Screen Wake Management:** Automatically pause and reconnect streaming based on device screen activity.
 
@@ -40,16 +40,17 @@ Using ADB (Android Debug Bridge) and Scrcpy-based streaming protocols, the appli
 Audio currently plays exclusively through the connected Android TV.
 
 - Audio remains on the television during screen mirroring.
-- Audio cannot currently be routed to the connected phone or tablet.
-- Simultaneous audio playback on both the TV and mobile device is not currently supported.
+- Audio cannot currently be routed to the connected phone or tablet. Android's audio capture functionality requires Android 11 or later and does not capture all system or application audio.
+- Simultaneous audio playback on both the TV and mobile device is not currently supported. This functionality requires Android 13 or later, and many popular streaming applications restrict audio capture.
 - The application currently provides video mirroring without duplicating or redirecting TV audio.
+
+**Bluetooth Note:** Bluetooth audio devices connected to the TV will continue to function according to the TV's audio output settings. The application does not currently transmit or duplicate audio to Bluetooth devices connected to the phone or tablet.
 
 This means you can watch your TV's content on a kitchen tablet or phone while the sound continues playing through your television.
 
 ## Ideal Use Cases
 
 - **Kitchen Entertainment:** Watch your living room TV while cooking or preparing meals.
-
 - **Dedicated Android Hubs:** Install the app on a permanently mounted Android tablet or smart display.
 
 ## Technical Overview
@@ -67,8 +68,8 @@ This means you can watch your TV's content on a kitchen tablet or phone while th
 
 ## Requirements
 
-- Android phone or tablet.
-- Compatible Android TV device.
+- Android phone or tablet running Android 7.0 or later.
+- Compatible Android TV device with access to Developer Options and the ability to enable Wireless Debugging.
 - Both devices connected to the same local network.
 - ADB network debugging enabled and authorized, or a compatible Scrcpy server running on the TV.
 
@@ -79,3 +80,5 @@ The goal of Android TV to Phone is to make Android TV accessible from virtually 
 Whether using your phone on the go or a dedicated tablet mounted in your kitchen, the app provides a convenient way to instantly view and interact with your Android TV.
 
 The project focuses on one-time setup, automatic connections, direct network streaming, responsive controls, low-latency video playback, and a clean user experience.
+
+
