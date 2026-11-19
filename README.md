@@ -13,7 +13,7 @@ Using ADB (Android Debug Bridge) and Scrcpy-based streaming protocols, the appli
 
 - **Perfect for Kitchen Tablets & Android Hubs:** Turn a dedicated Android tablet or smart display in your kitchen into a convenient TV viewing station. Instantly view whatever is playing on your living room TV while cooking, preparing meals, doing dishes, or going about your kitchen activities.
 
-- **Inactivity Protection:** Configurable idle timer with a "Still Watching?" prompt to pause unattended streaming sessions.
+- **Inactivity Protection:** Configurable idle timer with a "Still Watching?" prompt to automatically pause unattended streaming sessions.
 
 - **Wireless Screen Mirroring:** Stream your Android TV display directly to your phone or tablet over Wi-Fi.
 
