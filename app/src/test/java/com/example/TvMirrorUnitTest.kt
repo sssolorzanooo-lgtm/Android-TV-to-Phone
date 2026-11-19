@@ -40,12 +40,14 @@ class TvMirrorUnitTest {
         val config = StreamConfig()
         assertEquals(StreamResolution.RES_720P, config.resolution)
         assertEquals(4, config.bitrateMbps)
-        assertTrue(config.autoConnectOnLaunch)
-        assertTrue(config.touchEnabled)
+        assertFalse(config.autoConnectOnLaunch)
+        assertFalse(config.touchEnabled)
         assertTrue(config.autoFullscreenOnConnect)
-        assertTrue(config.enableRemoteControl)
+        assertFalse(config.enableRemoteControl)
         assertFalse(config.showStatsHud) // Hidden by default for fully visible screen
         assertTrue(config.autoReconnect)
+        assertTrue(config.disconnectOnScreenOff)
+        assertFalse(config.inactivityPauseEnabled)
         assertEquals(AspectRatioMode.FIT_16_9, config.aspectRatioMode)
     }
 

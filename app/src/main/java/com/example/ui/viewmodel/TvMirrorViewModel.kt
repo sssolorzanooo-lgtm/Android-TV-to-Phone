@@ -42,15 +42,16 @@ import kotlinx.coroutines.withContext
 data class TvMirrorUiState(
     val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
     val statusMessage: String = "Ready to connect",
-    val activeDevice: TvDevice = TvDevice("192.168.1.105", 5555, "Android TV"),
+    val activeDevice: TvDevice = TvDevice("", 5555, ""),
     val recentDevices: List<TvDevice> = emptyList(),
     val discoveredDevices: List<TvDevice> = emptyList(),
     val isScanning: Boolean = false,
     val streamStats: StreamStats = StreamStats(),
     val streamConfig: StreamConfig = StreamConfig(),
-    val isRemoteVisible: Boolean = true,
+    val isRemoteVisible: Boolean = false,
     val isFullscreen: Boolean = false,
     val showStatsHud: Boolean = false,
+    val isConnectDialogOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val isGuideOpen: Boolean = false,
     val isKeyboardInputOpen: Boolean = false,
@@ -70,12 +71,18 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     private val scanner = NetworkScanner(application)
     private val adbCrypto = AdbCrypto(application)
 
+    private val initialConfig = prefsManager.getStreamConfig()
+    private val isFirstLaunch = !prefsManager.hasSeenSetupGuide()
+    private var pendingConnectAfterFirstGuide: Boolean = isFirstLaunch
+
     private val _uiState = MutableStateFlow(
         TvMirrorUiState(
             activeDevice = prefsManager.getSavedDevice(),
             recentDevices = prefsManager.getRecentDevices(),
-            streamConfig = prefsManager.getStreamConfig(),
-            showStatsHud = prefsManager.getStreamConfig().showStatsHud,
+            streamConfig = initialConfig,
+            isRemoteVisible = initialConfig.enableRemoteControl,
+            showStatsHud = initialConfig.showStatsHud,
+            isGuideOpen = isFirstLaunch,
             localIp = scanner.getLocalIpAddress() ?: "Wi-Fi not connected"
         )
     )
@@ -143,7 +150,12 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
             Log.w(TAG, "Failed to register screen state receiver: ${e.message}")
         }
 
-        log("TV Mirror initialized. Saved target: ${_uiState.value.activeDevice.ip}:${_uiState.value.activeDevice.port}")
+        val savedTarget = _uiState.value.activeDevice
+        if (savedTarget.ip.isNotBlank()) {
+            log("TV Mirror initialized. Saved target: ${savedTarget.ip}:${savedTarget.port}")
+        } else {
+            log("TV Mirror initialized. No Android TV configured yet.")
+        }
         val runningInEmulator = isEmulator()
         if (runningInEmulator) {
             log("Running in emulator environment (${_uiState.value.localIp}). Starting interactive Demo TV mode.")
@@ -151,7 +163,10 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
                 delay(300)
                 startDemoMode()
             }
-        } else if (_uiState.value.streamConfig.autoConnectOnLaunch) {
+        } else if (!isFirstLaunch &&
+            _uiState.value.streamConfig.autoConnectOnLaunch &&
+            savedTarget.ip.isNotBlank()
+        ) {
             initialAutoConnectJob = viewModelScope.launch {
                 delay(600) // Brief delay for surface attachment
                 if (_uiState.value.connectionState == ConnectionState.DISCONNECTED &&
@@ -222,6 +237,10 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun connectToDevice(device: TvDevice) {
+        if (device.ip.isBlank()) {
+            _uiState.update { it.copy(isConnectDialogOpen = true) }
+            return
+        }
         initialAutoConnectJob?.cancel()
         initialAutoConnectJob = null
         isUserManualDisconnect = false
@@ -237,6 +256,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         _uiState.update {
             it.copy(
                 activeDevice = device,
+                streamConfig = it.streamConfig.copy(autoConnectOnLaunch = device.isAutoConnect),
                 connectionState = ConnectionState.CONNECTING,
                 statusMessage = "Connecting to ${device.ip}:${device.port}...",
                 isDemoMode = false
@@ -755,7 +775,19 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateConfig(config: StreamConfig) {
-        _uiState.update { it.copy(streamConfig = config, showStatsHud = config.showStatsHud) }
+        val wasRemoteEnabled = _uiState.value.streamConfig.enableRemoteControl
+        _uiState.update {
+            it.copy(
+                activeDevice = it.activeDevice.copy(isAutoConnect = config.autoConnectOnLaunch),
+                streamConfig = config,
+                showStatsHud = config.showStatsHud,
+                isRemoteVisible = when {
+                    !config.enableRemoteControl -> false
+                    !wasRemoteEnabled && config.enableRemoteControl -> true
+                    else -> it.isRemoteVisible
+                }
+            )
+        }
         prefsManager.saveStreamConfig(config)
         if (config.inactivityPauseEnabled) {
             resetInactivityTimer()
@@ -785,6 +817,11 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         prefsManager.saveStreamConfig(updatedConfig)
     }
 
+    fun setConnectDialogOpen(open: Boolean) {
+        reportUserInteraction()
+        _uiState.update { it.copy(isConnectDialogOpen = open) }
+    }
+
     fun setSettingsOpen(open: Boolean) {
         reportUserInteraction()
         _uiState.update { it.copy(isSettingsOpen = open) }
@@ -792,7 +829,21 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
 
     fun setGuideOpen(open: Boolean) {
         reportUserInteraction()
-        _uiState.update { it.copy(isGuideOpen = open) }
+        if (!open) {
+            if (!prefsManager.hasSeenSetupGuide()) {
+                prefsManager.setHasSeenSetupGuide(true)
+            }
+            val shouldOpenConnect = pendingConnectAfterFirstGuide
+            pendingConnectAfterFirstGuide = false
+            _uiState.update {
+                it.copy(
+                    isGuideOpen = false,
+                    isConnectDialogOpen = if (shouldOpenConnect) true else it.isConnectDialogOpen
+                )
+            }
+        } else {
+            _uiState.update { it.copy(isGuideOpen = true) }
+        }
     }
 
     fun setKeyboardInputOpen(open: Boolean) {

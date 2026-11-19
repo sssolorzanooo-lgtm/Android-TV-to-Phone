@@ -32,10 +32,10 @@ enum class AspectRatioMode(val label: String) {
 data class TvDevice(
     val ip: String,
     val port: Int = 5555,
-    val name: String = "Android TV",
+    val name: String = "",
     val model: String = "Generic TV",
     val lastConnected: Long = 0L,
-    val isAutoConnect: Boolean = true,
+    val isAutoConnect: Boolean = false,
     val isDiscovered: Boolean = false,
     val latencyMs: Long = 0L
 )
@@ -47,10 +47,10 @@ data class StreamConfig(
     val protocol: StreamProtocol = StreamProtocol.AUTO,
     val aspectRatioMode: AspectRatioMode = AspectRatioMode.FIT_16_9,
     val lowLatencyMode: Boolean = true,
-    val autoConnectOnLaunch: Boolean = true,
-    val touchEnabled: Boolean = true,
+    val autoConnectOnLaunch: Boolean = false,
+    val touchEnabled: Boolean = false,
     val autoFullscreenOnConnect: Boolean = true,
-    val enableRemoteControl: Boolean = true,
+    val enableRemoteControl: Boolean = false,
     val showStatsHud: Boolean = false,
     val autoReconnect: Boolean = true,
     val disconnectOnScreenOff: Boolean = true,

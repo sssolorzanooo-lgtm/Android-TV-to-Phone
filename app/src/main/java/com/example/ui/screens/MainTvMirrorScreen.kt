@@ -4,18 +4,22 @@ import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,8 +42,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -99,7 +103,6 @@ fun MainTvMirrorScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var isConnectDialogOpen by remember { mutableStateOf(false) }
     var isFullscreenExitVisible by remember { mutableStateOf(false) }
     var fullscreenInteractionTick by remember { mutableIntStateOf(0) }
     val view = LocalView.current
@@ -155,7 +158,7 @@ fun MainTvMirrorScreen(
                 if (!uiState.isFullscreen) {
                     TopMirrorBar(
                         uiState = uiState,
-                        onOpenConnectDialog = { isConnectDialogOpen = true },
+                        onOpenConnectDialog = { viewModel.setConnectDialogOpen(true) },
                         onToggleRemote = { viewModel.toggleRemote() },
                         onToggleFullscreen = { viewModel.toggleFullscreen() },
                         onOpenSettings = { viewModel.setSettingsOpen(true) },
@@ -163,133 +166,185 @@ fun MainTvMirrorScreen(
                     )
                 }
 
-                // Video Surface Container
-                Box(
+                // Main Workspace: side-by-side split in windowed landscape with remote enabled, stacked vertically in portrait/fullscreen
+                BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .pointerInput(uiState.isFullscreen) {
-                            if (uiState.isFullscreen) {
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        if (event.type == PointerEventType.Release) {
-                                            isFullscreenExitVisible = true
-                                            fullscreenInteractionTick++
+                ) {
+                    val isLandscapeSplit = !uiState.isFullscreen &&
+                        maxWidth > maxHeight &&
+                        maxWidth >= 480.dp &&
+                        uiState.streamConfig.enableRemoteControl
+                    val landscapeRailWidth = (maxWidth * 0.27f).coerceIn(192.dp, 236.dp)
+
+                    val videoAreaContent: @Composable (Modifier) -> Unit = { videoContainerModifier ->
+                        Box(
+                            modifier = videoContainerModifier
+                                .pointerInput(uiState.isFullscreen) {
+                                    if (uiState.isFullscreen) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                if (event.type == PointerEventType.Release) {
+                                                    isFullscreenExitVisible = true
+                                                    fullscreenInteractionTick++
+                                                }
+                                            }
                                         }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            MirroredVideoSurface(
+                                uiState = uiState,
+                                onSurfaceCreated = { surface -> viewModel.onSurfaceAvailable(surface) },
+                                onSurfaceDestroyed = { viewModel.onSurfaceDestroyed() },
+                                onTouchTap = { x, y -> viewModel.sendTouchTap(x, y) },
+                                onRetryConnect = { viewModel.reconnectNow() },
+                                onStartDemo = { viewModel.startDemoMode() },
+                                onOpenGuide = { viewModel.setGuideOpen(true) }
+                            )
+
+                            // Overlay Performance HUD
+                            if (uiState.showStatsHud && uiState.connectionState == ConnectionState.CONNECTED_STREAMING) {
+                                StreamStatsHud(
+                                    stats = uiState.streamStats,
+                                    onToggleHud = { viewModel.toggleStatsHud() },
+                                    modifier = Modifier
+                                        .align(if (uiState.isFullscreen) Alignment.TopStart else Alignment.TopEnd)
+                                        .then(
+                                            if (uiState.isFullscreen) {
+                                                Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .padding(12.dp)
+                                )
+                            }
+
+                            // Floating Mini-Bar when remote is collapsed
+                            if (!uiState.isRemoteVisible && !uiState.isFullscreen && uiState.streamConfig.enableRemoteControl) {
+                                FloatingRemoteToggleBar(
+                                    uiState = uiState,
+                                    onExpandRemote = { viewModel.toggleRemote() },
+                                    onToggleFullscreen = { viewModel.toggleFullscreen() },
+                                    onOpenKeyboard = { viewModel.setKeyboardInputOpen(true) },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .padding(bottom = 16.dp)
+                                )
+                            } else if (!uiState.isFullscreen && !uiState.streamConfig.enableRemoteControl) {
+                                // Pure viewer mode: subtle fullscreen button
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .padding(16.dp)
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(DarkSurfaceVariant.copy(alpha = 0.85f))
+                                        .border(1.dp, DarkBorder, CircleShape)
+                                        .clickable { viewModel.toggleFullscreen() }
+                                        .testTag("viewer_mode_fullscreen_button"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Fullscreen, contentDescription = "Fullscreen", tint = NeonCyan, modifier = Modifier.size(24.dp))
+                                }
+                            }
+
+                            // Floating Fullscreen Exit Button (hidden until screen is tapped, auto-hides after 5s)
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
+                                    .padding(16.dp)
+                            ) {
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = uiState.isFullscreen && isFullscreenExitVisible,
+                                    enter = fadeIn(),
+                                    exit = fadeOut()
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            isFullscreenExitVisible = false
+                                            viewModel.toggleFullscreen()
+                                        },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(DarkBackground.copy(alpha = 0.65f), CircleShape)
+                                            .testTag("fullscreen_exit_button")
+                                    ) {
+                                        Icon(Icons.Default.FullscreenExit, contentDescription = "Exit Fullscreen", tint = NeonCyan)
                                     }
                                 }
                             }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    MirroredVideoSurface(
-                        uiState = uiState,
-                        onSurfaceCreated = { surface -> viewModel.onSurfaceAvailable(surface) },
-                        onSurfaceDestroyed = { viewModel.onSurfaceDestroyed() },
-                        onTouchTap = { x, y -> viewModel.sendTouchTap(x, y) },
-                        onRetryConnect = { viewModel.reconnectNow() },
-                        onStartDemo = { viewModel.startDemoMode() },
-                        onOpenGuide = { viewModel.setGuideOpen(true) }
-                    )
-
-                    // Overlay Performance HUD
-                    if (uiState.showStatsHud && uiState.connectionState == ConnectionState.CONNECTED_STREAMING) {
-                        StreamStatsHud(
-                            stats = uiState.streamStats,
-                            onToggleHud = { viewModel.toggleStatsHud() },
-                            modifier = Modifier
-                                .align(if (uiState.isFullscreen) Alignment.TopStart else Alignment.TopEnd)
-                                .then(
-                                    if (uiState.isFullscreen) {
-                                        Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(12.dp)
-                        )
-                    }
-
-                    // Floating Mini-Bar when remote is collapsed
-                    if (!uiState.isRemoteVisible && !uiState.isFullscreen && uiState.streamConfig.enableRemoteControl) {
-                        FloatingRemoteToggleBar(
-                            uiState = uiState,
-                            onExpandRemote = { viewModel.toggleRemote() },
-                            onToggleFullscreen = { viewModel.toggleFullscreen() },
-                            onOpenKeyboard = { viewModel.setKeyboardInputOpen(true) },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 16.dp)
-                        )
-                    } else if (!uiState.isFullscreen && !uiState.streamConfig.enableRemoteControl) {
-                        // Pure viewer mode: subtle fullscreen button
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(16.dp)
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(DarkSurfaceVariant.copy(alpha = 0.85f))
-                                .border(1.dp, DarkBorder, CircleShape)
-                                .clickable { viewModel.toggleFullscreen() }
-                                .testTag("viewer_mode_fullscreen_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Fullscreen, contentDescription = "Fullscreen", tint = NeonCyan, modifier = Modifier.size(24.dp))
                         }
                     }
 
-                    // Floating Fullscreen Exit Button (hidden until screen is tapped, auto-hides after 5s)
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
-                            .padding(16.dp)
-                    ) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = uiState.isFullscreen && isFullscreenExitVisible,
-                            enter = fadeIn(),
-                            exit = fadeOut()
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    isFullscreenExitVisible = false
-                                    viewModel.toggleFullscreen()
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(DarkBackground.copy(alpha = 0.65f), CircleShape)
-                                    .testTag("fullscreen_exit_button")
+                    if (isLandscapeSplit) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            videoAreaContent(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+
+                            AnimatedVisibility(
+                                visible = uiState.isRemoteVisible,
+                                enter = slideInHorizontally { it },
+                                exit = slideOutHorizontally { it }
                             ) {
-                                Icon(Icons.Default.FullscreenExit, contentDescription = "Exit Fullscreen", tint = NeonCyan)
+                                TvRemoteOverlay(
+                                    onSendKey = { key -> viewModel.sendTvKey(key) },
+                                    onLaunchApp = { pkg -> viewModel.launchAppOnTv(pkg) },
+                                    onOpenKeyboard = { viewModel.setKeyboardInputOpen(true) },
+                                    onToggleFullscreen = { viewModel.toggleFullscreen() },
+                                    isFullscreen = uiState.isFullscreen,
+                                    onCloseRemote = { viewModel.toggleRemote() },
+                                    isLandscapeRail = true,
+                                    modifier = Modifier
+                                        .width(landscapeRailWidth)
+                                        .fillMaxHeight()
+                                )
                             }
                         }
-                    }
-                }
+                    } else {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            videoAreaContent(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            )
 
-                // Bottom Remote Control Panel (Slides up/down)
-                if (!uiState.isFullscreen && uiState.streamConfig.enableRemoteControl) {
-                    AnimatedVisibility(
-                        visible = uiState.isRemoteVisible,
-                        enter = slideInVertically { it },
-                        exit = slideOutVertically { it }
-                    ) {
-                        TvRemoteOverlay(
-                            onSendKey = { key -> viewModel.sendTvKey(key) },
-                            onLaunchApp = { pkg -> viewModel.launchAppOnTv(pkg) },
-                            onOpenKeyboard = { viewModel.setKeyboardInputOpen(true) },
-                            onToggleFullscreen = { viewModel.toggleFullscreen() },
-                            isFullscreen = uiState.isFullscreen,
-                            onCloseRemote = { viewModel.toggleRemote() },
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                        )
+                            // Bottom Remote Control Panel in Portrait (Slides up/down)
+                            if (!uiState.isFullscreen && uiState.streamConfig.enableRemoteControl) {
+                                AnimatedVisibility(
+                                    visible = uiState.isRemoteVisible,
+                                    enter = slideInVertically { it },
+                                    exit = slideOutVertically { it }
+                                ) {
+                                    TvRemoteOverlay(
+                                        onSendKey = { key -> viewModel.sendTvKey(key) },
+                                        onLaunchApp = { pkg -> viewModel.launchAppOnTv(pkg) },
+                                        onOpenKeyboard = { viewModel.setKeyboardInputOpen(true) },
+                                        onToggleFullscreen = { viewModel.toggleFullscreen() },
+                                        isFullscreen = uiState.isFullscreen,
+                                        onCloseRemote = { viewModel.toggleRemote() },
+                                        isLandscapeRail = false,
+                                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             // Dialogs
-            if (isConnectDialogOpen) {
+            if (uiState.isConnectDialogOpen) {
                 DeviceConnectDialog(
                     activeDevice = uiState.activeDevice,
                     recentDevices = uiState.recentDevices,
@@ -299,7 +354,7 @@ fun MainTvMirrorScreen(
                     onConnect = { dev -> viewModel.connectToDevice(dev) },
                     onDeleteRecentDevice = { dev -> viewModel.deleteRecentDevice(dev) },
                     onScan = { viewModel.scanSubnet() },
-                    onDismiss = { isConnectDialogOpen = false }
+                    onDismiss = { viewModel.setConnectDialogOpen(false) }
                 )
             }
 
@@ -382,8 +437,14 @@ private fun TopMirrorBar(
 
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val headerTitle = when {
+                            uiState.isDemoMode -> "Demo TV (Simulated)"
+                            uiState.activeDevice.name.isNotBlank() -> uiState.activeDevice.name
+                            uiState.activeDevice.ip.isNotBlank() -> uiState.activeDevice.ip
+                            else -> "Add Android TV"
+                        }
                         Text(
-                            text = if (uiState.isDemoMode) "Demo TV (Simulated)" else uiState.activeDevice.name,
+                            text = headerTitle,
                             color = TextPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
@@ -391,8 +452,13 @@ private fun TopMirrorBar(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(Icons.Default.Cast, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
                     }
+                    val headerSubtitle = when {
+                        uiState.isDemoMode -> "Local 60fps Demo"
+                        uiState.activeDevice.ip.isNotBlank() -> "${uiState.activeDevice.ip}:${uiState.activeDevice.port}"
+                        else -> "Tap to set up your TV"
+                    }
                     Text(
-                        text = if (uiState.isDemoMode) "Local 60fps Demo" else "${uiState.activeDevice.ip}:${uiState.activeDevice.port}",
+                        text = headerSubtitle,
                         color = TextSecondary,
                         fontSize = 11.sp,
                         fontFamily = JetBrainsMonoFontFamily
@@ -416,26 +482,26 @@ private fun TopMirrorBar(
                     Icon(Icons.Default.Settings, contentDescription = "Settings", tint = TextSecondary)
                 }
 
+                IconButton(
+                    onClick = onToggleFullscreen,
+                    modifier = Modifier.size(40.dp).testTag("top_bar_fullscreen_button")
+                ) {
+                    Icon(
+                        Icons.Default.Fullscreen,
+                        contentDescription = "Fullscreen",
+                        tint = NeonCyan
+                    )
+                }
+
                 if (uiState.streamConfig.enableRemoteControl) {
                     IconButton(
                         onClick = onToggleRemote,
                         modifier = Modifier.size(40.dp).testTag("top_bar_remote_button")
                     ) {
                         Icon(
-                            Icons.Default.Tv,
+                            Icons.Default.SettingsRemote,
                             contentDescription = "Toggle TV Remote",
                             tint = if (uiState.isRemoteVisible) NeonCyan else TextSecondary
-                        )
-                    }
-                } else {
-                    IconButton(
-                        onClick = onToggleFullscreen,
-                        modifier = Modifier.size(40.dp).testTag("top_bar_fullscreen_button")
-                    ) {
-                        Icon(
-                            Icons.Default.Fullscreen,
-                            contentDescription = "Fullscreen",
-                            tint = NeonCyan
                         )
                     }
                 }
@@ -472,7 +538,7 @@ private fun FloatingRemoteToggleBar(
                     .testTag("floating_show_remote_button")
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Tv, contentDescription = null, tint = DarkBackground, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.SettingsRemote, contentDescription = null, tint = DarkBackground, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Show TV Remote", color = DarkBackground, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }

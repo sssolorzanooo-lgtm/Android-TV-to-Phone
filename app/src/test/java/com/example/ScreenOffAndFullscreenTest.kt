@@ -5,11 +5,13 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -157,6 +159,7 @@ class ScreenOffAndFullscreenTest {
     @Test
     fun fullscreenButtonHiddenInitiallyAppearsOnTapAndDisappearsAfter5Seconds() {
         val app = ApplicationProvider.getApplicationContext<Application>()
+        TvPreferencesManager(app).setHasSeenSetupGuide(true)
         val viewModel = TvMirrorViewModel(app)
         viewModel.startDemoMode()
 
@@ -300,6 +303,7 @@ class ScreenOffAndFullscreenTest {
     @Test
     fun stillWatchingOverlayButtonsKeepWatchingOrPauseStream() {
         val app = ApplicationProvider.getApplicationContext<Application>()
+        TvPreferencesManager(app).setHasSeenSetupGuide(true)
         val viewModel = TvMirrorViewModel(app)
         viewModel.idleMinuteMillis = 25L
         viewModel.countdownTickMillis = 200L
@@ -343,5 +347,69 @@ class ScreenOffAndFullscreenTest {
         assertEquals(ConnectionState.PAUSED, viewModel.uiState.value.connectionState)
 
         viewModel.updateConfig(StreamConfig())
+    }
+
+    @Test
+    fun firstLaunchShowsSetupGuideThenOpensConnectDialogWithBlankFieldsAndEmptyRecents() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = TvPreferencesManager(app)
+        prefs.setHasSeenSetupGuide(false)
+
+        val viewModel = TvMirrorViewModel(app)
+        assertTrue(viewModel.uiState.value.isGuideOpen)
+        assertFalse(viewModel.uiState.value.isConnectDialogOpen)
+        assertEquals("", viewModel.uiState.value.activeDevice.ip)
+        assertEquals("", viewModel.uiState.value.activeDevice.name)
+        assertTrue(viewModel.uiState.value.recentDevices.isEmpty())
+
+        composeTestRule.setContent {
+            TVMirrorTheme {
+                MainTvMirrorScreen(viewModel = viewModel)
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // First launch must show Android TV Setup Guide
+        composeTestRule.onNodeWithText("Android TV Setup Guide").assertIsDisplayed()
+
+        // Closing Setup Guide marks it seen and opens Connect Android TV dialog
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("close_guide_button"))
+        composeTestRule.onNodeWithTag("close_guide_button").performClick()
+        composeTestRule.waitForIdle()
+
+        assertTrue(prefs.hasSeenSetupGuide())
+        assertFalse(viewModel.uiState.value.isGuideOpen)
+        assertTrue(viewModel.uiState.value.isConnectDialogOpen)
+
+        composeTestRule.onNodeWithText("Connect Android TV").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("input_tv_ip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("input_tv_name").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Recent Android TVs").assertDoesNotExist()
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("dialog_connect_button"))
+        composeTestRule.onNodeWithTag("dialog_connect_button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun subsequentLaunchSkipsSetupGuideAndUsesRequestedSettingsDefaults() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = TvPreferencesManager(app)
+        prefs.setHasSeenSetupGuide(true)
+
+        val viewModel = TvMirrorViewModel(app)
+        assertFalse(viewModel.uiState.value.isGuideOpen)
+        assertFalse(viewModel.uiState.value.isConnectDialogOpen)
+
+        val cfg = viewModel.uiState.value.streamConfig
+        assertEquals(com.example.model.StreamResolution.RES_720P, cfg.resolution)
+        assertEquals(4, cfg.bitrateMbps)
+        assertTrue(cfg.autoFullscreenOnConnect)
+        assertTrue(cfg.autoReconnect)
+        assertTrue(cfg.disconnectOnScreenOff)
+        assertFalse(cfg.enableRemoteControl)
+        assertFalse(cfg.showStatsHud)
+        assertFalse(cfg.inactivityPauseEnabled)
+        assertFalse(cfg.touchEnabled)
+        assertFalse(cfg.autoConnectOnLaunch)
+        assertFalse(viewModel.uiState.value.isRemoteVisible)
     }
 }

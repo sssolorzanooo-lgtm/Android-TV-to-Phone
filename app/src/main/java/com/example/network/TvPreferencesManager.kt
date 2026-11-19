@@ -31,14 +31,21 @@ class TvPreferencesManager(context: Context) {
         private const val KEY_DISCONNECT_ON_SCREEN_OFF = "disconnect_on_screen_off"
         private const val KEY_INACTIVITY_PAUSE_ENABLED = "inactivity_pause_enabled"
         private const val KEY_INACTIVITY_TIMEOUT_MINUTES = "inactivity_timeout_minutes"
+        private const val KEY_HAS_SEEN_SETUP_GUIDE = "has_seen_setup_guide"
         private const val KEY_RECENT_DEVICES = "recent_devices_json"
     }
 
+    fun hasSeenSetupGuide(): Boolean = prefs.getBoolean(KEY_HAS_SEEN_SETUP_GUIDE, false)
+
+    fun setHasSeenSetupGuide(seen: Boolean) {
+        prefs.edit().putBoolean(KEY_HAS_SEEN_SETUP_GUIDE, seen).apply()
+    }
+
     fun getSavedDevice(): TvDevice {
-        val ip = prefs.getString(KEY_LAST_IP, "192.168.1.105") ?: "192.168.1.105"
+        val ip = prefs.getString(KEY_LAST_IP, "") ?: ""
         val port = prefs.getInt(KEY_LAST_PORT, 5555)
-        val name = prefs.getString(KEY_LAST_NAME, "Living Room Android TV") ?: "Living Room Android TV"
-        val autoConnect = prefs.getBoolean(KEY_AUTO_CONNECT, true)
+        val name = prefs.getString(KEY_LAST_NAME, "") ?: ""
+        val autoConnect = prefs.getBoolean(KEY_AUTO_CONNECT, false)
         return TvDevice(
             ip = ip,
             port = port,
@@ -69,10 +76,10 @@ class TvPreferencesManager(context: Context) {
         val aspect = runCatching { AspectRatioMode.valueOf(aspectName!!) }.getOrDefault(AspectRatioMode.FIT_16_9)
 
         val bitrate = prefs.getInt(KEY_BITRATE, 4)
-        val autoConnect = prefs.getBoolean(KEY_AUTO_CONNECT, true)
+        val autoConnect = prefs.getBoolean(KEY_AUTO_CONNECT, false)
         val autoFullscreen = prefs.getBoolean(KEY_AUTO_FULLSCREEN, true)
-        val enableRemote = prefs.getBoolean(KEY_ENABLE_REMOTE, true)
-        val touchEnabled = prefs.getBoolean(KEY_TOUCH_ENABLED, true)
+        val enableRemote = prefs.getBoolean(KEY_ENABLE_REMOTE, false)
+        val touchEnabled = prefs.getBoolean(KEY_TOUCH_ENABLED, false)
         val showStatsHud = prefs.getBoolean(KEY_SHOW_STATS_HUD, false)
         val autoReconnect = prefs.getBoolean(KEY_AUTO_RECONNECT, true)
         val disconnectOnScreenOff = prefs.getBoolean(KEY_DISCONNECT_ON_SCREEN_OFF, true)

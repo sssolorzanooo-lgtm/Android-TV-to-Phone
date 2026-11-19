@@ -1,5 +1,14 @@
 package com.example.ui.components
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +39,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PauseCircleOutline
 import androidx.compose.material.icons.filled.PlayArrow
@@ -37,6 +47,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
@@ -54,6 +65,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +77,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -73,6 +86,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import com.example.model.AspectRatioMode
 import com.example.model.StreamConfig
 import com.example.model.StreamProtocol
@@ -86,6 +100,7 @@ import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.SoftRed
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -102,10 +117,13 @@ fun DeviceConnectDialog(
     onScan: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val isFirstTvSetup = activeDevice.ip.isBlank() && recentDevices.isEmpty()
     var ipInput by remember { mutableStateOf(activeDevice.ip) }
     var portInput by remember { mutableStateOf(activeDevice.port.toString()) }
     var nameInput by remember { mutableStateOf(activeDevice.name) }
-    var autoConnect by remember { mutableStateOf(activeDevice.isAutoConnect) }
+    var autoConnect by remember {
+        mutableStateOf(if (isFirstTvSetup) true else activeDevice.isAutoConnect)
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -186,6 +204,7 @@ fun DeviceConnectDialog(
                         value = nameInput,
                         onValueChange = { nameInput = it },
                         label = { Text("Device Name (optional)") },
+                        placeholder = { Text("e.g. Living Room TV") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("input_tv_name"),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -223,18 +242,22 @@ fun DeviceConnectDialog(
 
                 // Connect button
                 item {
+                    val hasIp = ipInput.trim().isNotBlank()
                     Button(
                         onClick = {
-                            val port = portInput.toIntOrNull() ?: 5555
-                            val dev = TvDevice(
-                                ip = ipInput.trim(),
-                                port = port,
-                                name = if (nameInput.isNotBlank()) nameInput.trim() else "Android TV",
-                                isAutoConnect = autoConnect
-                            )
-                            onConnect(dev)
-                            onDismiss()
+                            if (hasIp) {
+                                val port = portInput.toIntOrNull() ?: 5555
+                                val dev = TvDevice(
+                                    ip = ipInput.trim(),
+                                    port = port,
+                                    name = if (nameInput.isNotBlank()) nameInput.trim() else "Android TV",
+                                    isAutoConnect = autoConnect
+                                )
+                                onConnect(dev)
+                                onDismiss()
+                            }
                         },
+                        enabled = hasIp,
                         colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = DarkBackground),
                         modifier = Modifier.fillMaxWidth().testTag("dialog_connect_button")
                     ) {
@@ -274,7 +297,7 @@ fun DeviceConnectDialog(
                         DeviceItemRow(
                             device = dev,
                             onClick = {
-                                onConnect(dev)
+                                onConnect(dev.copy(isAutoConnect = autoConnect))
                                 onDismiss()
                             }
                         )
@@ -509,102 +532,6 @@ fun SettingsDialog(
                     }
                 }
 
-                // TV Remote Controls Enabled / Disabled (pure viewer mode)
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(DarkSurfaceVariant)
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Enable TV Remote Controls", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Show D-pad and navigation buttons (turn off for pure video viewer mode)", color = TextSecondary, fontSize = 11.sp)
-                        }
-                        Switch(
-                            checked = enableRemote,
-                            onCheckedChange = { enableRemote = it },
-                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
-                            modifier = Modifier.testTag("enable_remote_switch")
-                        )
-                    }
-                }
-
-                // Performance Stats HUD (FPS, Bitrate, Resolution overlay)
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(DarkSurfaceVariant)
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Show Performance Stats (FPS & Bitrate)", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Overlay current stream FPS, bitrate, and resolution on video", color = TextSecondary, fontSize = 11.sp)
-                        }
-                        Switch(
-                            checked = showStatsHud,
-                            onCheckedChange = { showStatsHud = it },
-                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
-                            modifier = Modifier.testTag("show_stats_hud_switch")
-                        )
-                    }
-                }
-
-                // Auto-Reconnect on Disconnect
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(DarkSurfaceVariant)
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Auto-Reconnect on Disconnect", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Automatically retry connecting if the TV connection is dropped", color = TextSecondary, fontSize = 11.sp)
-                        }
-                        Switch(
-                            checked = autoReconnect,
-                            onCheckedChange = { autoReconnect = it },
-                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
-                            modifier = Modifier.testTag("auto_reconnect_switch")
-                        )
-                    }
-                }
-
-                // Disconnect on Screen Off
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(DarkSurfaceVariant)
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Disconnect on Screen Off", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Stop TV stream when device screen turns off to save battery and auto-reconnect on unlock", color = TextSecondary, fontSize = 11.sp)
-                        }
-                        Switch(
-                            checked = disconnectOnScreenOff,
-                            onCheckedChange = { disconnectOnScreenOff = it },
-                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
-                            modifier = Modifier.testTag("disconnect_screen_off_switch")
-                        )
-                    }
-                }
-
                 // Auto-Pause When Idle (Still Watching prompt + 1-min stepper)
                 item {
                     Column(
@@ -710,7 +637,7 @@ fun SettingsDialog(
                     }
                 }
 
-                // Touch Mirroring
+                // TV Remote Controls Enabled / Disabled (pure viewer mode)
                 item {
                     Row(
                         modifier = Modifier
@@ -722,14 +649,110 @@ fun SettingsDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Screen Touch Control", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Tap video to send tap gestures to TV", color = TextSecondary, fontSize = 11.sp)
+                            Text("Enable TV Remote Controls", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Show D-pad and navigation buttons (turn off for pure video viewer mode)", color = TextSecondary, fontSize = 11.sp)
                         }
                         Switch(
-                            checked = touchEnabled,
-                            onCheckedChange = { touchEnabled = it },
+                            checked = enableRemote,
+                            onCheckedChange = { enableRemote = it },
                             colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
-                            modifier = Modifier.testTag("screen_touch_switch")
+                            modifier = Modifier.testTag("enable_remote_switch")
+                        )
+                    }
+                }
+
+                // Performance Stats HUD (FPS, Bitrate, Resolution overlay)
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkSurfaceVariant)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Show Performance Stats (FPS & Bitrate)", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Overlay current stream FPS, bitrate, and resolution on video", color = TextSecondary, fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = showStatsHud,
+                            onCheckedChange = { showStatsHud = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
+                            modifier = Modifier.testTag("show_stats_hud_switch")
+                        )
+                    }
+                }
+
+                // Auto-Connect on Launch
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkSurfaceVariant)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Auto-Connect on Launch", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Automatically mirror your saved TV when the app starts", color = TextSecondary, fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = autoConnect,
+                            onCheckedChange = { autoConnect = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
+                            modifier = Modifier.testTag("settings_auto_connect_switch")
+                        )
+                    }
+                }
+
+                // Auto-Reconnect on Disconnect
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkSurfaceVariant)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Auto-Reconnect on Disconnect", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Automatically retry connecting if the TV connection is dropped", color = TextSecondary, fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = autoReconnect,
+                            onCheckedChange = { autoReconnect = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
+                            modifier = Modifier.testTag("auto_reconnect_switch")
+                        )
+                    }
+                }
+
+                // Disconnect on Screen Off
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkSurfaceVariant)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("Disconnect on Screen Off", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Stop TV stream when device screen turns off to save battery and auto-reconnect on unlock", color = TextSecondary, fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = disconnectOnScreenOff,
+                            onCheckedChange = { disconnectOnScreenOff = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
+                            modifier = Modifier.testTag("disconnect_screen_off_switch")
                         )
                     }
                 }
@@ -847,9 +870,130 @@ fun TvKeyboardInputDialog(
     onSendText: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var textInput by remember { mutableStateOf("") }
+    var isListening by remember { mutableStateOf(false) }
+    var voiceStatusMessage by remember { mutableStateOf<String?>(null) }
+    var baseTextBeforeDictation by remember { mutableStateOf("") }
+    var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    fun stopVoiceInput() {
+        try {
+            speechRecognizer?.stopListening()
+        } catch (_: Exception) {
+        }
+        isListening = false
+    }
+
+    fun startVoiceRecognitionInternal() {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            voiceStatusMessage = "Speech recognition is unavailable on this device"
+            isListening = false
+            return
+        }
+        try {
+            speechRecognizer?.destroy()
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            speechRecognizer = recognizer
+            baseTextBeforeDictation = textInput.trimEnd()
+            voiceStatusMessage = "Listening... Speak now"
+            isListening = true
+
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    voiceStatusMessage = "Listening... Speak now"
+                }
+
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+
+                override fun onEndOfSpeech() {
+                    isListening = false
+                }
+
+                override fun onError(error: Int) {
+                    isListening = false
+                    voiceStatusMessage = when (error) {
+                        SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required"
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network error during voice input"
+                        SpeechRecognizer.ERROR_NO_MATCH,
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that. Tap mic to try again"
+                        else -> "Voice input stopped (code $error)"
+                    }
+                }
+
+                override fun onResults(results: Bundle?) {
+                    isListening = false
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                    if (!spoken.isNullOrEmpty()) {
+                        textInput = if (baseTextBeforeDictation.isBlank()) {
+                            spoken
+                        } else {
+                            "$baseTextBeforeDictation $spoken"
+                        }
+                        voiceStatusMessage = null
+                    }
+                }
+
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                    if (!partial.isNullOrEmpty()) {
+                        textInput = if (baseTextBeforeDictation.isBlank()) {
+                            partial
+                        } else {
+                            "$baseTextBeforeDictation $partial"
+                        }
+                    }
+                }
+
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            recognizer.startListening(intent)
+        } catch (_: Exception) {
+            isListening = false
+            voiceStatusMessage = "Unable to start microphone voice input"
+        }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            startVoiceRecognitionInternal()
+        } else {
+            isListening = false
+            voiceStatusMessage = "Microphone permission is required for voice input"
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                speechRecognizer?.cancel()
+                speechRecognizer?.destroy()
+            } catch (_: Exception) {
+            }
+            speechRecognizer = null
+        }
+    }
+
+    Dialog(onDismissRequest = {
+        stopVoiceInput()
+        onDismiss()
+    }) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = DarkSurface,
@@ -866,40 +1010,98 @@ fun TvKeyboardInputDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Type Text on Android TV", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = {
+                        stopVoiceInput()
+                        onDismiss()
+                    }) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
                     }
                 }
-                Text("Type text here to enter it directly into any search bar, login field, or app on the TV:", color = TextSecondary, fontSize = 13.sp)
+                Text("Type or dictate text to enter it directly into any search bar, login field, or app on the TV:", color = TextSecondary, fontSize = 13.sp)
 
-                OutlinedTextField(
-                    value = textInput,
-                    onValueChange = { textInput = it },
-                    placeholder = { Text("Search movie, URL, username...") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = {
-                        onSendText(textInput)
-                        onDismiss()
-                    }),
-                    modifier = Modifier.fillMaxWidth().testTag("tv_keyboard_input_field"),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonCyan,
-                        unfocusedBorderColor = DarkBorder,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = textInput,
+                        onValueChange = { textInput = it },
+                        placeholder = { Text("Search movie, URL, username...") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = {
+                            stopVoiceInput()
+                            onSendText(textInput)
+                            onDismiss()
+                        }),
+                        modifier = Modifier.weight(1f).testTag("tv_keyboard_input_field"),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = NeonCyan,
+                            unfocusedBorderColor = DarkBorder,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        )
                     )
-                )
+
+                    IconButton(
+                        onClick = {
+                            if (isListening) {
+                                stopVoiceInput()
+                                voiceStatusMessage = null
+                            } else {
+                                val hasMicPermission = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasMicPermission) {
+                                    startVoiceRecognitionInternal()
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(if (isListening) SoftRed.copy(alpha = 0.2f) else DarkSurfaceVariant)
+                            .border(
+                                width = 1.dp,
+                                color = if (isListening) SoftRed else DarkBorder,
+                                shape = CircleShape
+                            )
+                            .testTag("voice_input_mic_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = if (isListening) "Stop voice input" else "Dictate text with microphone",
+                            tint = if (isListening) SoftRed else NeonCyan
+                        )
+                    }
+                }
+
+                voiceStatusMessage?.let { status ->
+                    Text(
+                        text = status,
+                        color = if (isListening) NeonCyan else AmberWarning,
+                        fontSize = 12.sp,
+                        modifier = Modifier.testTag("voice_input_status")
+                    )
+                }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = onDismiss,
+                        onClick = {
+                            stopVoiceInput()
+                            onDismiss()
+                        },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Cancel", color = TextSecondary)
                     }
                     Button(
                         onClick = {
+                            stopVoiceInput()
                             onSendText(textInput)
                             onDismiss()
                         },

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -94,24 +95,41 @@ fun MirroredVideoSurface(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(if (uiState.isFullscreen) Color.Black else DarkBackground),
         contentAlignment = Alignment.Center
     ) {
-        // Video surface container with Aspect Ratio handling
+        // Video surface container bounded by both width and height so landscape splits keep maximum size
         val videoModifier = when (uiState.streamConfig.aspectRatioMode) {
-            AspectRatioMode.FIT_16_9 -> Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+            AspectRatioMode.FIT_16_9 -> {
+                val targetRatio = 16f / 9f
+                val containerRatio = if (maxHeight > 0.dp) maxWidth / maxHeight else targetRatio
+                if (containerRatio > targetRatio) {
+                    Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(targetRatio)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(targetRatio)
+                }
+            }
             AspectRatioMode.FILL -> Modifier.fillMaxSize()
             AspectRatioMode.ORIGINAL -> {
                 val stats = uiState.streamStats
-                val ratio = if (stats.height > 0) stats.width.toFloat() / stats.height else 16f / 9f
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(ratio)
+                val targetRatio = if (stats.height > 0) stats.width.toFloat() / stats.height else 16f / 9f
+                val containerRatio = if (maxHeight > 0.dp) maxWidth / maxHeight else targetRatio
+                if (containerRatio > targetRatio) {
+                    Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(targetRatio)
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(targetRatio)
+                }
             }
         }
 
@@ -494,8 +512,13 @@ private fun DisconnectedCard(
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
+            val hasConfiguredTv = uiState.activeDevice.ip.isNotBlank()
             Text(
-                text = "Target TV: ${uiState.activeDevice.ip}:${uiState.activeDevice.port}",
+                text = if (hasConfiguredTv) {
+                    "Target TV: ${uiState.activeDevice.ip}:${uiState.activeDevice.port}"
+                } else {
+                    "No Android TV configured yet"
+                },
                 color = TextSecondary,
                 fontSize = 13.sp
             )
@@ -505,7 +528,10 @@ private fun DisconnectedCard(
                 colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = DarkBackground),
                 modifier = Modifier.fillMaxWidth().testTag("connect_now_button")
             ) {
-                Text("Connect & Start Mirroring", fontWeight = FontWeight.Bold)
+                Text(
+                    if (hasConfiguredTv) "Connect & Start Mirroring" else "Add Android TV",
+                    fontWeight = FontWeight.Bold
+                )
             }
             Spacer(modifier = Modifier.height(8.dp))
             Button(
