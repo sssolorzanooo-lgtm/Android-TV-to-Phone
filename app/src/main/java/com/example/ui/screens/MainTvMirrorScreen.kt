@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.app.Activity
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -176,9 +175,9 @@ fun MainTvMirrorScreen(
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
+                    val isLandscapeViewport = maxWidth > maxHeight && maxWidth >= 480.dp
                     val isLandscapeSplit = !uiState.isFullscreen &&
-                        maxWidth > maxHeight &&
-                        maxWidth >= 480.dp &&
+                        isLandscapeViewport &&
                         uiState.streamConfig.enableRemoteControl
                     val landscapeRailWidth = (maxWidth * 0.27f).coerceIn(192.dp, 236.dp)
 
@@ -288,15 +287,44 @@ fun MainTvMirrorScreen(
                         }
                     }
 
-                    if (isLandscapeSplit) {
-                        Row(modifier = Modifier.fillMaxSize()) {
+                    // Keep the live video viewport at a stable tree position (Row -> Column -> Box)
+                    // across fullscreen/windowed transitions so SurfaceView is never recreated.
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
                             videoAreaContent(
                                 Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
+                                    .fillMaxWidth()
                             )
 
-                            AnimatedVisibility(
+                            // Bottom Remote Control Panel in Portrait (Slides up/down)
+                            if (!isLandscapeViewport && !uiState.isFullscreen && uiState.streamConfig.enableRemoteControl) {
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = uiState.isRemoteVisible,
+                                    enter = slideInVertically { it },
+                                    exit = slideOutVertically { it }
+                                ) {
+                                    TvRemoteOverlay(
+                                        onSendKey = { key -> viewModel.sendTvKey(key) },
+                                        onLaunchApp = { pkg -> viewModel.launchAppOnTv(pkg) },
+                                        onOpenKeyboard = { viewModel.setKeyboardInputOpen(true) },
+                                        onToggleFullscreen = { viewModel.toggleFullscreen() },
+                                        isFullscreen = uiState.isFullscreen,
+                                        onCloseRemote = { viewModel.toggleRemote() },
+                                        isLandscapeRail = false,
+                                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Right-hand Remote Control Rail in Windowed Landscape
+                        if (isLandscapeSplit) {
+                            androidx.compose.animation.AnimatedVisibility(
                                 visible = uiState.isRemoteVisible,
                                 enter = slideInHorizontally { it },
                                 exit = slideOutHorizontally { it }
@@ -313,34 +341,6 @@ fun MainTvMirrorScreen(
                                         .width(landscapeRailWidth)
                                         .fillMaxHeight()
                                 )
-                            }
-                        }
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            videoAreaContent(
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                            )
-
-                            // Bottom Remote Control Panel in Portrait (Slides up/down)
-                            if (!uiState.isFullscreen && uiState.streamConfig.enableRemoteControl) {
-                                AnimatedVisibility(
-                                    visible = uiState.isRemoteVisible,
-                                    enter = slideInVertically { it },
-                                    exit = slideOutVertically { it }
-                                ) {
-                                    TvRemoteOverlay(
-                                        onSendKey = { key -> viewModel.sendTvKey(key) },
-                                        onLaunchApp = { pkg -> viewModel.launchAppOnTv(pkg) },
-                                        onOpenKeyboard = { viewModel.setKeyboardInputOpen(true) },
-                                        onToggleFullscreen = { viewModel.toggleFullscreen() },
-                                        isFullscreen = uiState.isFullscreen,
-                                        onCloseRemote = { viewModel.toggleRemote() },
-                                        isLandscapeRail = false,
-                                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                                    )
-                                }
                             }
                         }
                     }

@@ -100,6 +100,8 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     private var isPausedForScreenOff: Boolean = false
     private var isAppInForeground: Boolean = true
     private var surfaceDestroyedWhileStreaming: Boolean = false
+    @Volatile
+    private var pendingAutoFullscreenOnConnect: Boolean = false
     private var wasDemoModeBeforePause: Boolean = false
     private var pausedDevice: TvDevice? = null
     private var adbClient: AdbProtocolClient? = null
@@ -204,7 +206,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
             if (surfaceDestroyedWhileStreaming && !isPausedForScreenOff) {
                 surfaceDestroyedWhileStreaming = false
                 log("Surface recreated while streaming; reconnecting for a fresh keyframe")
-                connectToDevice(_uiState.value.activeDevice)
+                connectToDeviceInternal(_uiState.value.activeDevice, applyAutoFullscreenOnConnect = false)
             } else {
                 initDecoder(surface)
             }
@@ -237,6 +239,13 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun connectToDevice(device: TvDevice) {
+        connectToDeviceInternal(
+            device = device,
+            applyAutoFullscreenOnConnect = _uiState.value.streamConfig.autoFullscreenOnConnect
+        )
+    }
+
+    private fun connectToDeviceInternal(device: TvDevice, applyAutoFullscreenOnConnect: Boolean) {
         if (device.ip.isBlank()) {
             _uiState.update { it.copy(isConnectDialogOpen = true) }
             return
@@ -253,6 +262,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         reconnectJob?.cancel()
         reconnectJob = null
         disconnect()
+        pendingAutoFullscreenOnConnect = applyAutoFullscreenOnConnect
         _uiState.update {
             it.copy(
                 activeDevice = device,
@@ -285,13 +295,18 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
             onStateChanged = { state, msg ->
                 if (isPausedForScreenOff) return@AdbProtocolClient
                 log("ADB: $msg")
-                val autoFs = _uiState.value.streamConfig.autoFullscreenOnConnect
+                val enterAutoFullscreen = state == ConnectionState.CONNECTED_STREAMING &&
+                    pendingAutoFullscreenOnConnect &&
+                    _uiState.value.streamConfig.autoFullscreenOnConnect
+                if (enterAutoFullscreen) {
+                    pendingAutoFullscreenOnConnect = false
+                }
                 _uiState.update {
                     it.copy(
                         connectionState = state,
                         statusMessage = msg,
-                        isFullscreen = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) true else it.isFullscreen,
-                        isRemoteVisible = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) false else it.isRemoteVisible
+                        isFullscreen = if (enterAutoFullscreen) true else it.isFullscreen,
+                        isRemoteVisible = if (enterAutoFullscreen) false else it.isRemoteVisible
                     )
                 }
                 if (state == ConnectionState.CONNECTED_STREAMING) {
@@ -326,13 +341,18 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
             onStateChanged = { state, msg ->
                 if (isPausedForScreenOff) return@ScrcpyDirectSocketClient
                 log("Scrcpy: $msg")
-                val autoFs = _uiState.value.streamConfig.autoFullscreenOnConnect
+                val enterAutoFullscreen = state == ConnectionState.CONNECTED_STREAMING &&
+                    pendingAutoFullscreenOnConnect &&
+                    _uiState.value.streamConfig.autoFullscreenOnConnect
+                if (enterAutoFullscreen) {
+                    pendingAutoFullscreenOnConnect = false
+                }
                 _uiState.update {
                     it.copy(
                         connectionState = state,
                         statusMessage = msg,
-                        isFullscreen = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) true else it.isFullscreen,
-                        isRemoteVisible = if (state == ConnectionState.CONNECTED_STREAMING && autoFs) false else it.isRemoteVisible
+                        isFullscreen = if (enterAutoFullscreen) true else it.isFullscreen,
+                        isRemoteVisible = if (enterAutoFullscreen) false else it.isRemoteVisible
                     )
                 }
                 if (state == ConnectionState.CONNECTED_STREAMING) {
@@ -536,7 +556,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         if (wasDemo) {
             startDemoMode()
         } else {
-            connectToDevice(targetDevice)
+            connectToDeviceInternal(targetDevice, applyAutoFullscreenOnConnect = false)
         }
     }
 
@@ -670,6 +690,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     fun disconnect() {
         initialAutoConnectJob?.cancel()
         initialAutoConnectJob = null
+        pendingAutoFullscreenOnConnect = false
         cancelInactivityTimers()
         connectJob?.cancel()
         connectJob = null
@@ -806,7 +827,22 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     fun toggleFullscreen() {
         reportUserInteraction()
         triggerHaptic()
-        _uiState.update { it.copy(isFullscreen = !it.isFullscreen) }
+        _uiState.update { current ->
+            val enteringFullscreen = !current.isFullscreen
+            if (!enteringFullscreen) {
+                pendingAutoFullscreenOnConnect = false
+            }
+            current.copy(
+                isFullscreen = enteringFullscreen,
+                isRemoteVisible = if (enteringFullscreen) {
+                    false
+                } else if (current.streamConfig.enableRemoteControl) {
+                    true
+                } else {
+                    current.isRemoteVisible
+                }
+            )
+        }
     }
 
     fun toggleStatsHud() {

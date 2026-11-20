@@ -184,6 +184,90 @@ class LandscapeSplitRemoteTest {
     }
 
     @Test
+    @Config(qualifiers = "w840dp-h420dp-land")
+    fun landscapeFullscreenExitReturnsToSideBySideSplitWithoutRecreatingSurfaceView() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = TvPreferencesManager(app)
+        prefs.setHasSeenSetupGuide(true)
+        prefs.saveStreamConfig(
+            StreamConfig(
+                enableRemoteControl = true,
+                autoFullscreenOnConnect = true
+            )
+        )
+
+        val viewModel = TvMirrorViewModel(app)
+        viewModel.startDemoMode()
+        var rootAndroidView: android.view.View? = null
+
+        composeTestRule.setContent {
+            rootAndroidView = androidx.compose.ui.platform.LocalView.current
+            TVMirrorTheme {
+                MainTvMirrorScreen(viewModel = viewModel)
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        fun findSurfaceView(view: android.view.View?): android.view.SurfaceView? {
+            if (view is android.view.SurfaceView) return view
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    findSurfaceView(view.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+
+        val initialSurfaceView = findSurfaceView(rootAndroidView)
+        assertTrue("Expected SurfaceView to be mounted initially", initialSurfaceView != null)
+
+        // Enter fullscreen in landscape
+        composeTestRule.onNodeWithTag("top_bar_fullscreen_button").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(viewModel.uiState.value.isFullscreen)
+        assertFalse(viewModel.uiState.value.isRemoteVisible)
+        composeTestRule.onNodeWithTag("tv_remote_panel").assertDoesNotExist()
+
+        val fullscreenSurfaceView = findSurfaceView(rootAndroidView)
+        org.junit.Assert.assertSame(
+            "SurfaceView must be preserved when entering landscape fullscreen",
+            initialSurfaceView,
+            fullscreenSurfaceView
+        )
+
+        // Tap screen to reveal fullscreen_exit_button, then tap it to exit fullscreen
+        composeTestRule.onNodeWithTag("mirrored_video_surface").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("fullscreen_exit_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // Should cleanly exit fullscreen, stay streaming, preserve SurfaceView, and auto-open side-by-side remote
+        assertFalse(viewModel.uiState.value.isFullscreen)
+        assertTrue(viewModel.uiState.value.isRemoteVisible)
+        org.junit.Assert.assertEquals(
+            com.example.model.ConnectionState.CONNECTED_STREAMING,
+            viewModel.uiState.value.connectionState
+        )
+
+        val afterExitSurfaceView = findSurfaceView(rootAndroidView)
+        org.junit.Assert.assertSame(
+            "SurfaceView must NOT be recreated when exiting landscape fullscreen",
+            initialSurfaceView,
+            afterExitSurfaceView
+        )
+
+        val videoBounds = composeTestRule.onNodeWithTag("mirrored_video_surface").assertIsDisplayed().getBoundsInRoot()
+        val remoteBounds = composeTestRule.onNodeWithTag("tv_remote_panel").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(
+            "Expected video and remote side by side after exiting landscape fullscreen ($videoBounds vs $remoteBounds)",
+            videoBounds.right <= remoteBounds.left
+        )
+        composeTestRule.onNodeWithTag("top_bar_fullscreen_button").assertIsDisplayed()
+
+        prefs.saveStreamConfig(StreamConfig())
+    }
+
+    @Test
     @Config(qualifiers = "w400dp-h800dp-port")
     fun portraitModeKeepsRemoteBelowVideoAndShowsTopBarFullscreen() {
         val app = ApplicationProvider.getApplicationContext<Application>()
