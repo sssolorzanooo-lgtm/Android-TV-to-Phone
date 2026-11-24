@@ -19,6 +19,9 @@ class H264Decoder(
     private val tag = "H264Decoder"
     @Volatile
     private var codec: MediaCodec? = null
+    private val codecLock = Any()
+    @Volatile
+    private var codecGeneration = 0L
     private val isRunning = AtomicBoolean(false)
     private var inputThread: Thread? = null
     private var decodeThread: Thread? = null
@@ -27,6 +30,12 @@ class H264Decoder(
     private val frameCount = AtomicLong(0)
     private val byteCount = AtomicLong(0)
     private val droppedFrames = AtomicLong(0)
+    @Volatile
+    var lastDataReceivedAtMs: Long = System.currentTimeMillis()
+        private set
+    @Volatile
+    var lastFrameDecodedAtMs: Long = System.currentTimeMillis()
+        private set
     private var lastStatTime = System.currentTimeMillis()
     private var lastFrameCount = 0L
     private var lastByteCount = 0L
@@ -67,6 +76,12 @@ class H264Decoder(
         cachedPps = null
         codecConfigSent = false
         lastPtsUs = 0L
+        val now = System.currentTimeMillis()
+        lastDataReceivedAtMs = now
+        lastFrameDecodedAtMs = now
+        lastStatTime = now
+        lastFrameCount = frameCount.get()
+        lastByteCount = byteCount.get()
         synchronized(bufferLock) {
             bufferLength = 0
         }
@@ -75,7 +90,10 @@ class H264Decoder(
             val newCodec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             configureCodecSafely(newCodec, width, height)
             newCodec.start()
-            codec = newCodec
+            synchronized(codecLock) {
+                codec = newCodec
+                codecGeneration++
+            }
             isConfigured = true
             isRunning.set(true)
             startInputLoop()
@@ -83,6 +101,29 @@ class H264Decoder(
             Log.d(tag, "H264Decoder initialized with hardware acceleration ($width x $height)")
         } catch (e: Exception) {
             Log.e(tag, "Failed to initialize decoder: ${e.message}")
+        }
+    }
+
+    /**
+     * Discards partial Annex-B fragments and queued delta frames cleanly when the upstream
+     * capture process (e.g. screenrecord 180s loop or silent recovery) restarts, keeping the
+     * MediaCodec and Surface alive without flashing black.
+     */
+    fun resetStreamSync() {
+        synchronized(bufferLock) {
+            bufferLength = 0
+        }
+        val preservedConfigs = mutableListOf<NalPacket>()
+        val drained = ArrayList<NalPacket>(nalQueue.size)
+        nalQueue.drainTo(drained)
+        for (item in drained) {
+            if (item.nalType == 7 || item.nalType == 8) {
+                preservedConfigs.add(item)
+            }
+        }
+        awaitingKeyframe = true
+        for (cfg in preservedConfigs) {
+            nalQueue.offer(cfg)
         }
     }
 
@@ -123,6 +164,7 @@ class H264Decoder(
         if (!isRunning.get() || codec == null || length <= 0) return
 
         byteCount.addAndGet(length.toLong())
+        lastDataReceivedAtMs = System.currentTimeMillis()
 
         synchronized(bufferLock) {
             if (length > streamBuffer.size) {
@@ -190,6 +232,7 @@ class H264Decoder(
     fun feedScrcpyPacket(packetData: ByteArray, isConfig: Boolean = false, isKeyframe: Boolean = false) {
         if (!isRunning.get() || codec == null || packetData.isEmpty()) return
         byteCount.addAndGet(packetData.size.toLong())
+        lastDataReceivedAtMs = System.currentTimeMillis()
 
         var firstStartCode = findStartCode(packetData, 0, packetData.size)
         if (firstStartCode == null) {
@@ -356,7 +399,7 @@ class H264Decoder(
     }
 
     private fun queueNalToCodec(data: ByteArray, flags: Int, ptsUs: Long): Boolean {
-        val activeCodec = codec ?: return false
+        val activeCodec = synchronized(codecLock) { codec } ?: return false
         try {
             // Wait up to ~200ms (20 x 10ms) for a free input buffer so slower Android 7
             // hardware decoders do not drop P-frames and cause reference corruption/ghosting.
@@ -394,11 +437,13 @@ class H264Decoder(
     private fun recoverDecoderAfterError() {
         awaitingKeyframe = true
         codecConfigSent = false
-        try {
-            codec?.flush()
-        } catch (e: Exception) {
-            Log.w(tag, "Codec flush failed, reinitializing decoder: ${e.message}")
-            if (isRunning.get()) {
+        synchronized(codecLock) {
+            if (!isRunning.get()) return
+            try {
+                codecGeneration++
+                codec?.flush()
+            } catch (e: Exception) {
+                Log.w(tag, "Codec flush failed, reinitializing decoder: ${e.message}")
                 try {
                     codec?.stop()
                     codec?.release()
@@ -409,6 +454,7 @@ class H264Decoder(
                     configureCodecSafely(newCodec, currentWidth, currentHeight)
                     newCodec.start()
                     codec = newCodec
+                    codecGeneration++
                 } catch (re: Exception) {
                     Log.e(tag, "Codec reinit failed: ${re.message}")
                 }
@@ -421,8 +467,11 @@ class H264Decoder(
         decodeThread = Thread({
             val bufferInfo = MediaCodec.BufferInfo()
             while (isRunning.get()) {
+                val (currentCodec, loopGeneration) = synchronized(codecLock) {
+                    Pair(codec, codecGeneration)
+                }
+                if (currentCodec == null) break
                 try {
-                    val currentCodec = codec ?: break
                     var outputIndex = currentCodec.dequeueOutputBuffer(bufferInfo, 10_000L)
                     if (outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER) {
                         checkAndUpdateStats()
@@ -430,13 +479,14 @@ class H264Decoder(
                     }
 
                     // Drain all immediately available output buffers so Surface stays current
-                    while (isRunning.get()) {
+                    while (isRunning.get() && loopGeneration == codecGeneration) {
                         when {
                             outputIndex >= 0 -> {
                                 val hasValidSize = bufferInfo.size > 0
                                 currentCodec.releaseOutputBuffer(outputIndex, hasValidSize)
                                 if (hasValidSize) {
                                     frameCount.incrementAndGet()
+                                    lastFrameDecodedAtMs = System.currentTimeMillis()
                                 }
                                 checkAndUpdateStats()
                             }
@@ -466,9 +516,11 @@ class H264Decoder(
                     break
                 } catch (e: Exception) {
                     if (isRunning.get()) {
-                        Log.w(tag, "Output loop error: ${e.message}")
+                        if (loopGeneration == codecGeneration) {
+                            Log.w(tag, "Output loop error: ${e.message}")
+                        }
                         try {
-                            Thread.sleep(10)
+                            Thread.sleep(20)
                         } catch (_: InterruptedException) {
                             break
                         }
@@ -519,11 +571,14 @@ class H264Decoder(
         decodeThread?.interrupt()
         decodeThread = null
         nalQueue.clear()
-        try {
-            codec?.stop()
-            codec?.release()
-        } catch (_: Exception) {}
-        codec = null
+        synchronized(codecLock) {
+            codecGeneration++
+            try {
+                codec?.stop()
+                codec?.release()
+            } catch (_: Exception) {}
+            codec = null
+        }
     }
 
     fun release() {

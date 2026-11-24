@@ -9,16 +9,20 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 class AdbProtocolClient(
     private val context: Context,
     private val crypto: AdbCrypto,
     private val onStateChanged: (ConnectionState, String) -> Unit,
-    private val onVideoDataReceived: (ByteArray, Int, Int) -> Unit
+    private val onVideoDataReceived: (ByteArray, Int, Int) -> Unit,
+    private val onStreamReset: () -> Unit = {},
+    private val onStreamStalled: (String) -> Unit = {}
 ) {
     companion object {
         private const val TAG = "AdbClient"
@@ -46,12 +50,18 @@ class AdbProtocolClient(
 
     private val isRunning = AtomicBoolean(false)
     private val localIdCounter = AtomicInteger(1)
+    private val lastVideoDataAtMs = AtomicLong(0L)
+
+    internal var readPollTimeoutMs: Int = 4_000
+    internal var videoStallTimeoutMs: Long = 10_000L
+    internal var probeTimeoutMs: Long = 4_000L
 
     private var videoStreamLocalId = -1
     private var videoStreamRemoteId = -1
 
     private var controlStreamLocalId = -1
     private var controlStreamRemoteId = -1
+    private var probeStreamLocalId = -1
 
     var tvDeviceName: String = "Android TV"
         private set
@@ -78,12 +88,14 @@ class AdbProtocolClient(
             Log.d(TAG, "Opening socket to $ip:$port")
             val s = Socket()
             s.tcpNoDelay = true
+            s.keepAlive = true
             s.receiveBufferSize = 1024 * 1024
             s.connect(InetSocketAddress(ip, port), 4000)
             socket = s
             inStream = s.getInputStream()
             outStream = s.getOutputStream()
             isRunning.set(true)
+            var stalledOut = false
 
             // Step 1: Send CNXN handshake
             val systemIdentity = "host::features=cmd,shell_v2,stat_v2\u0000".toByteArray(Charsets.UTF_8)
@@ -140,22 +152,111 @@ class AdbProtocolClient(
                 return@withContext
             }
 
+            // Enable socket read timeout only AFTER auth so waiting for on-TV approval never times out
+            try {
+                s.soTimeout = readPollTimeoutMs
+            } catch (_: Exception) {}
+
             // Step 3: Open an interactive control shell for instant TV remote navigation & commands
             controlStreamLocalId = localIdCounter.getAndIncrement()
             sendMessage(A_OPEN, controlStreamLocalId, 0, "shell:\u0000".toByteArray(Charsets.UTF_8))
 
-            // Step 4: Open binary-clean video mirroring screen stream using ADB exec: (equivalent to adb exec-out)
-            // This avoids PTY newline translation (\n -> \r\n) which corrupts H.264 slices and causes pixelation/ghosting.
-            // Note: time-limit in screenrecord cannot be 0 (range 1..180). We run in a resilient loop.
-            val loopScript = "while true; do screenrecord --output-format=h264 --size ${width}x${height} --bit-rate ${bitrateMbps * 1_000_000} --time-limit 180 -; sleep 0.1; done"
+            // Step 4: Clean any orphaned screenrecord from a prior session, then open binary-clean
+            // video mirroring stream using ADB exec: (equivalent to adb exec-out) to avoid PTY corruption.
+            val loopScript = "pkill -2 screenrecord 2>/dev/null || killall -2 screenrecord 2>/dev/null; sleep 0.1; while true; do screenrecord --output-format=h264 --size ${width}x${height} --bit-rate ${bitrateMbps * 1_000_000} --time-limit 180 - 2>/dev/null; sleep 0.1; done"
             var usedShellFallback = false
             var videoBytesReceived = 0L
+            var probeSentAtMs = 0L
+            var consecutiveZeroByteRestarts = 0
+            lastVideoDataAtMs.set(System.currentTimeMillis())
+
             videoStreamLocalId = localIdCounter.getAndIncrement()
             sendMessage(A_OPEN, videoStreamLocalId, 0, "exec:$loopScript\u0000".toByteArray(Charsets.UTF_8))
 
-            // Step 5: Multiplexed Stream packet loop
+            fun sendHeartbeatProbe(nowMs: Long) {
+                probeSentAtMs = nowMs
+                try {
+                    if (controlStreamLocalId > 0 && controlStreamRemoteId > 0) {
+                        sendMessage(
+                            A_WRTE,
+                            controlStreamLocalId,
+                            controlStreamRemoteId,
+                            "echo __TV_ALIVE__\n".toByteArray(Charsets.UTF_8)
+                        )
+                    } else {
+                        probeStreamLocalId = localIdCounter.getAndIncrement()
+                        sendMessage(
+                            A_OPEN,
+                            probeStreamLocalId,
+                            0,
+                            "shell:echo __TV_ALIVE__\u0000".toByteArray(Charsets.UTF_8)
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to send ADB heartbeat probe: ${e.message}")
+                }
+            }
+
+            fun restartVideoCaptureInSocket() {
+                probeSentAtMs = 0L
+                consecutiveZeroByteRestarts++
+                Log.w(TAG, "Restarting TV video capture stream inside active ADB session (#$consecutiveZeroByteRestarts)")
+                onStreamReset()
+
+                val prevLocalId = videoStreamLocalId
+                val prevRemoteId = videoStreamRemoteId
+                if (prevLocalId > 0 && prevRemoteId > 0) {
+                    try {
+                        sendMessage(A_CLSE, prevLocalId, prevRemoteId, ByteArray(0))
+                    } catch (_: Exception) {}
+                }
+                if (controlStreamLocalId > 0 && controlStreamRemoteId > 0) {
+                    try {
+                        sendMessage(
+                            A_WRTE,
+                            controlStreamLocalId,
+                            controlStreamRemoteId,
+                            "pkill -2 screenrecord 2>/dev/null || killall -2 screenrecord 2>/dev/null\n".toByteArray(Charsets.UTF_8)
+                        )
+                    } catch (_: Exception) {}
+                }
+
+                videoStreamRemoteId = -1
+                videoBytesReceived = 0L
+                usedShellFallback = false
+                lastVideoDataAtMs.set(System.currentTimeMillis())
+                videoStreamLocalId = localIdCounter.getAndIncrement()
+                sendMessage(A_OPEN, videoStreamLocalId, 0, "exec:$loopScript\u0000".toByteArray(Charsets.UTF_8))
+            }
+
+            // Step 5: Multiplexed Stream packet loop with stall detection & in-socket capture recovery
             while (isRunning.get()) {
-                val msg = readMessage() ?: break
+                val msg = try {
+                    readMessage() ?: break
+                } catch (_: SocketTimeoutException) {
+                    val now = System.currentTimeMillis()
+                    if (probeSentAtMs > 0L && now - probeSentAtMs >= probeTimeoutMs) {
+                        Log.w(TAG, "ADB heartbeat timed out after ${now - probeSentAtMs}ms; requesting silent refresh")
+                        stalledOut = true
+                        onStreamStalled("ADB heartbeat timed out")
+                        break
+                    }
+                    val silenceMs = now - lastVideoDataAtMs.get()
+                    if (silenceMs >= videoStallTimeoutMs) {
+                        if (consecutiveZeroByteRestarts >= 2) {
+                            Log.w(TAG, "Video stream remained silent across $consecutiveZeroByteRestarts in-socket restarts; requesting silent refresh")
+                            stalledOut = true
+                            onStreamStalled("TV capture stream stayed silent")
+                            break
+                        }
+                        if (probeSentAtMs == 0L) {
+                            sendHeartbeatProbe(now)
+                        }
+                    }
+                    continue
+                }
+
+                val now = System.currentTimeMillis()
                 when (msg.command) {
                     A_OKAY -> {
                         if (msg.arg1 == videoStreamLocalId) {
@@ -164,6 +265,12 @@ class AdbProtocolClient(
                         } else if (msg.arg1 == controlStreamLocalId) {
                             controlStreamRemoteId = msg.arg0
                             Log.d(TAG, "Interactive control shell established: local=$controlStreamLocalId, remote=$controlStreamRemoteId")
+                        } else if (msg.arg1 == probeStreamLocalId && probeSentAtMs > 0L) {
+                            if (now - lastVideoDataAtMs.get() >= videoStallTimeoutMs) {
+                                restartVideoCaptureInSocket()
+                            } else {
+                                probeSentAtMs = 0L
+                            }
                         }
                     }
                     A_WRTE -> {
@@ -173,12 +280,20 @@ class AdbProtocolClient(
                         // Pass video payload if received on video stream
                         if (msg.arg1 == videoStreamLocalId && msg.payload.isNotEmpty()) {
                             videoBytesReceived += msg.payload.size
+                            lastVideoDataAtMs.set(now)
+                            consecutiveZeroByteRestarts = 0
+                            probeSentAtMs = 0L
                             onVideoDataReceived(msg.payload, 0, msg.payload.size)
+                        } else if ((msg.arg1 == controlStreamLocalId || msg.arg1 == probeStreamLocalId) && probeSentAtMs > 0L) {
+                            if (now - lastVideoDataAtMs.get() >= videoStallTimeoutMs) {
+                                restartVideoCaptureInSocket()
+                            } else {
+                                probeSentAtMs = 0L
+                            }
                         }
                     }
                     A_CLSE -> {
-                        // Crucial fix: Only disconnect if the PRIMARY video stream closed!
-                        // Do not close connection when a temporary command stream terminates.
+                        // Only handle closures for active primary streams; ignore old closed video stream IDs
                         if (msg.arg1 == videoStreamLocalId) {
                             if (!usedShellFallback && videoBytesReceived == 0L) {
                                 Log.w(TAG, "ADB exec: stream closed before receiving video, falling back to raw shell")
@@ -187,7 +302,7 @@ class AdbProtocolClient(
                                 videoStreamLocalId = localIdCounter.getAndIncrement()
                                 val rawShellCmd = "shell:stty raw -echo 2>/dev/null; $loopScript\u0000"
                                 sendMessage(A_OPEN, videoStreamLocalId, 0, rawShellCmd.toByteArray(Charsets.UTF_8))
-                            } else {
+                            } else if (msg.arg0 == videoStreamRemoteId || videoStreamRemoteId <= 0) {
                                 Log.d(TAG, "TV closed video stream")
                                 break
                             }
@@ -196,14 +311,38 @@ class AdbProtocolClient(
                             controlStreamRemoteId = -1
                             controlStreamLocalId = localIdCounter.getAndIncrement()
                             sendMessage(A_OPEN, controlStreamLocalId, 0, "shell:\u0000".toByteArray(Charsets.UTF_8))
+                        } else if (msg.arg1 == probeStreamLocalId) {
+                            probeStreamLocalId = -1
+                            if (probeSentAtMs > 0L) {
+                                if (now - lastVideoDataAtMs.get() >= videoStallTimeoutMs) {
+                                    restartVideoCaptureInSocket()
+                                } else {
+                                    probeSentAtMs = 0L
+                                }
+                            }
                         } else {
                             Log.d(TAG, "Command stream ${msg.arg1} completed")
                         }
                     }
                 }
+
+                // Also catch video stalls when non-video ADB traffic prevents SocketTimeoutException
+                val silenceMs = System.currentTimeMillis() - lastVideoDataAtMs.get()
+                if (silenceMs >= videoStallTimeoutMs && probeSentAtMs == 0L) {
+                    if (consecutiveZeroByteRestarts >= 2) {
+                        stalledOut = true
+                        onStreamStalled("TV capture stream stayed silent")
+                        break
+                    }
+                    sendHeartbeatProbe(System.currentTimeMillis())
+                } else if (probeSentAtMs > 0L && System.currentTimeMillis() - probeSentAtMs >= probeTimeoutMs) {
+                    stalledOut = true
+                    onStreamStalled("ADB heartbeat timed out")
+                    break
+                }
             }
 
-            if (isRunning.get()) {
+            if (isRunning.get() && !stalledOut) {
                 onStateChanged(ConnectionState.DISCONNECTED, "Stream stopped")
             }
         } catch (e: java.net.SocketTimeoutException) {

@@ -13,7 +13,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class ScrcpyDirectSocketClient(
     private val onStateChanged: (ConnectionState, String) -> Unit,
     private val onVideoDataReceived: (ByteArray, Boolean, Boolean) -> Unit,
-    private val onHeaderParsed: (ScrcpyHeader) -> Unit
+    private val onHeaderParsed: (ScrcpyHeader) -> Unit,
+    private val onStreamStalled: (String) -> Unit = {}
 ) {
     companion object {
         private const val TAG = "ScrcpyClient"
@@ -26,10 +27,12 @@ class ScrcpyDirectSocketClient(
     private val demuxer = ScrcpyPacketDemuxer()
 
     suspend fun connectAndStream(ip: String, port: Int = 27183) = withContext(Dispatchers.IO) {
+        var streamingStarted = false
         try {
             onStateChanged(ConnectionState.CONNECTING, "Connecting to Scrcpy server at $ip:$port...")
             val s = Socket()
             s.tcpNoDelay = true
+            s.keepAlive = true
             s.receiveBufferSize = 1024 * 1024
             s.connect(InetSocketAddress(ip, port), 5000)
             videoSocket = s
@@ -40,6 +43,10 @@ class ScrcpyDirectSocketClient(
 
             val header = demuxer.readHeader(input)
             onHeaderParsed(header)
+            streamingStarted = true
+            try {
+                s.soTimeout = 12_000
+            } catch (_: Exception) {}
             onStateChanged(ConnectionState.CONNECTED_STREAMING, "Streaming from ${header.deviceName} (${header.width}x${header.height})")
 
             demuxer.parsePackets(
@@ -55,7 +62,11 @@ class ScrcpyDirectSocketClient(
         } catch (e: java.net.SocketTimeoutException) {
             Log.w(TAG, "Scrcpy connection timeout: ${e.message}")
             if (isRunning.get()) {
-                onStateChanged(ConnectionState.ERROR, "Scrcpy connection timed out to $ip:$port. Verify scrcpy-server is running on TV.")
+                if (streamingStarted) {
+                    onStreamStalled("Scrcpy video stream stalled")
+                } else {
+                    onStateChanged(ConnectionState.ERROR, "Scrcpy connection timed out to $ip:$port. Verify scrcpy-server is running on TV.")
+                }
             }
         } catch (e: java.net.ConnectException) {
             Log.w(TAG, "Scrcpy connection refused by $ip:$port: ${e.message}")

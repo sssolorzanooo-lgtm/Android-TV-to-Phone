@@ -17,6 +17,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.example.model.ConnectionState
 import com.example.model.StreamConfig
 import com.example.network.TvPreferencesManager
@@ -411,5 +414,295 @@ class ScreenOffAndFullscreenTest {
         assertFalse(cfg.touchEnabled)
         assertFalse(cfg.autoConnectOnLaunch)
         assertFalse(viewModel.uiState.value.isRemoteVisible)
+    }
+
+    @Test
+    fun silentStreamRefreshKeepsUiLayoutAndDoesNotResetIdleAutoPauseTimer() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = TvMirrorViewModel(app)
+        viewModel.idleMinuteMillis = 80L
+        viewModel.countdownTickMillis = 50L
+        viewModel.updateConfig(
+            StreamConfig(
+                inactivityPauseEnabled = true,
+                inactivityTimeoutMinutes = 1,
+                enableRemoteControl = true,
+                autoFullscreenOnConnect = false
+            )
+        )
+        viewModel.startDemoMode()
+        viewModel.toggleFullscreen()
+        assertTrue(viewModel.uiState.value.isFullscreen)
+        assertFalse(viewModel.uiState.value.isRemoteVisible)
+
+        val mainLooper = Shadows.shadowOf(android.os.Looper.getMainLooper())
+        mainLooper.idleFor(java.time.Duration.ofMillis(45))
+        assertFalse(viewModel.uiState.value.isStillWatchingPromptVisible)
+
+        // Silent refresh in background must keep CONNECTED_STREAMING and fullscreen state untouched
+        viewModel.applySilentRefreshStateForTest(ConnectionState.CONNECTING, "Connecting...")
+        assertEquals(ConnectionState.CONNECTED_STREAMING, viewModel.uiState.value.connectionState)
+        assertTrue(viewModel.uiState.value.isFullscreen)
+
+        viewModel.applySilentRefreshStateForTest(ConnectionState.CONNECTED_STREAMING, "Refreshed stream")
+        assertEquals(ConnectionState.CONNECTED_STREAMING, viewModel.uiState.value.connectionState)
+        assertTrue(viewModel.uiState.value.isFullscreen)
+        assertFalse(viewModel.uiState.value.isRemoteVisible)
+
+        // Remaining ~35ms of original 80ms idle timer (NOT reset to a fresh 80ms!) must trigger Still Watching
+        mainLooper.idleFor(java.time.Duration.ofMillis(45))
+        assertTrue(
+            "Expected original Auto-Pause When Idle timer to fire without being reset by silent refresh",
+            viewModel.uiState.value.isStillWatchingPromptVisible
+        )
+
+        // Even if another silent refresh finishes while the prompt is open, keep the prompt active
+        viewModel.applySilentRefreshStateForTest(ConnectionState.CONNECTED_STREAMING, "Refreshed again")
+        assertTrue(viewModel.uiState.value.isStillWatchingPromptVisible)
+
+        viewModel.updateConfig(StreamConfig())
+    }
+
+    @Test
+    fun adbClientRestartsStalledVideoCaptureInSocketWhenControlHeartbeatResponds() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val crypto = com.example.stream.AdbCrypto(app)
+        val server = java.net.ServerSocket(0)
+        val port = server.localPort
+
+        var resetCount = 0
+        var stalledReason: String? = null
+        val execOpenCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val heartbeatResponded = java.util.concurrent.CountDownLatch(1)
+        val secondStreamOpened = java.util.concurrent.CountDownLatch(1)
+
+        fun writeAdbPacket(out: java.io.OutputStream, cmd: Int, arg0: Int, arg1: Int, payload: ByteArray) {
+            val buf = java.nio.ByteBuffer.allocate(24 + payload.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            buf.putInt(cmd)
+            buf.putInt(arg0)
+            buf.putInt(arg1)
+            buf.putInt(payload.size)
+            var sum = 0
+            for (b in payload) sum += (b.toInt() and 0xFF)
+            buf.putInt(sum)
+            buf.putInt(cmd xor -1)
+            if (payload.isNotEmpty()) buf.put(payload)
+            synchronized(out) {
+                out.write(buf.array())
+                out.flush()
+            }
+        }
+
+        fun readAdbPacket(input: java.io.InputStream): com.example.stream.AdbProtocolClient.AdbMessage? {
+            val hdr = ByteArray(24)
+            var read = 0
+            while (read < 24) {
+                val n = input.read(hdr, read, 24 - read)
+                if (n < 0) return null
+                read += n
+            }
+            val b = java.nio.ByteBuffer.wrap(hdr).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val cmd = b.getInt()
+            val a0 = b.getInt()
+            val a1 = b.getInt()
+            val len = b.getInt()
+            val csum = b.getInt()
+            val magic = b.getInt()
+            val payload = ByteArray(len)
+            var pRead = 0
+            while (pRead < len) {
+                val n = input.read(payload, pRead, len - pRead)
+                if (n < 0) return null
+                pRead += n
+            }
+            return com.example.stream.AdbProtocolClient.AdbMessage(cmd, a0, a1, len, csum, magic, payload)
+        }
+
+        val serverThread = Thread {
+            try {
+                server.accept().use { sock ->
+                    val inp = sock.getInputStream()
+                    val out = sock.getOutputStream()
+                    var controlLocalId = -1
+                    val controlRemoteId = 101
+                    var videoRemoteSeq = 200
+
+                    while (true) {
+                        val msg = readAdbPacket(inp) ?: break
+                        when (msg.command) {
+                            com.example.stream.AdbProtocolClient.A_CNXN -> {
+                                val banner = "device::ro.product.model=TestTV\u0000".toByteArray(Charsets.UTF_8)
+                                writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_CNXN, com.example.stream.AdbProtocolClient.ADB_VERSION, 256 * 1024, banner)
+                            }
+                            com.example.stream.AdbProtocolClient.A_OPEN -> {
+                                val dest = String(msg.payload, Charsets.UTF_8)
+                                if (dest.startsWith("shell:")) {
+                                    controlLocalId = msg.arg0
+                                    writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_OKAY, controlRemoteId, controlLocalId, ByteArray(0))
+                                } else if (dest.startsWith("exec:")) {
+                                    val count = execOpenCount.incrementAndGet()
+                                    val vRemote = videoRemoteSeq++
+                                    writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_OKAY, vRemote, msg.arg0, ByteArray(0))
+                                    // Send one initial H.264 chunk, then intentionally stall video output
+                                    val fakeNal = byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0x00, 0x1F)
+                                    writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_WRTE, vRemote, msg.arg0, fakeNal)
+                                    if (count >= 2) {
+                                        secondStreamOpened.countDown()
+                                    }
+                                }
+                            }
+                            com.example.stream.AdbProtocolClient.A_WRTE -> {
+                                writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_OKAY, msg.arg1, msg.arg0, ByteArray(0))
+                                val cmdText = String(msg.payload, Charsets.UTF_8)
+                                if (msg.arg0 == controlLocalId && cmdText.contains("__TV_ALIVE__")) {
+                                    writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_WRTE, controlRemoteId, controlLocalId, "__TV_ALIVE__\n".toByteArray(Charsets.UTF_8))
+                                    heartbeatResponded.countDown()
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                try { server.close() } catch (_: Exception) {}
+            }
+        }.apply { start() }
+
+        val client = com.example.stream.AdbProtocolClient(
+            context = app,
+            crypto = crypto,
+            onStateChanged = { _, _ -> },
+            onVideoDataReceived = { _, _, _ -> },
+            onStreamReset = { resetCount++ },
+            onStreamStalled = { reason -> stalledReason = reason }
+        ).apply {
+            readPollTimeoutMs = 50
+            videoStallTimeoutMs = 120L
+            probeTimeoutMs = 300L
+        }
+
+        val job = CoroutineScope(Dispatchers.IO).launch {
+            client.connectAndStream("127.0.0.1", port)
+        }
+
+        assertTrue(heartbeatResponded.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(secondStreamOpened.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        client.close()
+        job.cancel()
+        try { server.close() } catch (_: Exception) {}
+        serverThread.join(1000)
+
+        assertTrue("Expected in-socket onStreamReset to fire on video stall", resetCount >= 1)
+        assertTrue("Expected a second exec: stream to open inside the existing socket", execOpenCount.get() >= 2)
+        assertEquals(null, stalledReason)
+    }
+
+    @Test
+    fun adbClientNotifiesStreamStalledWhenHeartbeatTimesOut() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val crypto = com.example.stream.AdbCrypto(app)
+        val server = java.net.ServerSocket(0)
+        val port = server.localPort
+        val stalledLatch = java.util.concurrent.CountDownLatch(1)
+        var stalledReason: String? = null
+
+        fun writeAdbPacket(out: java.io.OutputStream, cmd: Int, arg0: Int, arg1: Int, payload: ByteArray) {
+            val buf = java.nio.ByteBuffer.allocate(24 + payload.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            buf.putInt(cmd)
+            buf.putInt(arg0)
+            buf.putInt(arg1)
+            buf.putInt(payload.size)
+            var sum = 0
+            for (b in payload) sum += (b.toInt() and 0xFF)
+            buf.putInt(sum)
+            buf.putInt(cmd xor -1)
+            if (payload.isNotEmpty()) buf.put(payload)
+            synchronized(out) {
+                out.write(buf.array())
+                out.flush()
+            }
+        }
+
+        fun readAdbPacket(input: java.io.InputStream): com.example.stream.AdbProtocolClient.AdbMessage? {
+            val hdr = ByteArray(24)
+            var read = 0
+            while (read < 24) {
+                val n = input.read(hdr, read, 24 - read)
+                if (n < 0) return null
+                read += n
+            }
+            val b = java.nio.ByteBuffer.wrap(hdr).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val cmd = b.getInt()
+            val a0 = b.getInt()
+            val a1 = b.getInt()
+            val len = b.getInt()
+            val csum = b.getInt()
+            val magic = b.getInt()
+            val payload = ByteArray(len)
+            var pRead = 0
+            while (pRead < len) {
+                val n = input.read(payload, pRead, len - pRead)
+                if (n < 0) return null
+                pRead += n
+            }
+            return com.example.stream.AdbProtocolClient.AdbMessage(cmd, a0, a1, len, csum, magic, payload)
+        }
+
+        val serverThread = Thread {
+            try {
+                server.accept().use { sock ->
+                    val inp = sock.getInputStream()
+                    val out = sock.getOutputStream()
+                    while (true) {
+                        val msg = readAdbPacket(inp) ?: break
+                        when (msg.command) {
+                            com.example.stream.AdbProtocolClient.A_CNXN -> {
+                                val banner = "device::ro.product.model=TestTV\u0000".toByteArray(Charsets.UTF_8)
+                                writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_CNXN, com.example.stream.AdbProtocolClient.ADB_VERSION, 256 * 1024, banner)
+                            }
+                            com.example.stream.AdbProtocolClient.A_OPEN -> {
+                                val dest = String(msg.payload, Charsets.UTF_8)
+                                if (dest.startsWith("exec:")) {
+                                    writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_OKAY, 300, msg.arg0, ByteArray(0))
+                                    val fakeNal = byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x65, 0x88.toByte())
+                                    writeAdbPacket(out, com.example.stream.AdbProtocolClient.A_WRTE, 300, msg.arg0, fakeNal)
+                                    // Go completely silent on both video and control probes
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                try { server.close() } catch (_: Exception) {}
+            }
+        }.apply { start() }
+
+        val client = com.example.stream.AdbProtocolClient(
+            context = app,
+            crypto = crypto,
+            onStateChanged = { _, _ -> },
+            onVideoDataReceived = { _, _, _ -> },
+            onStreamReset = {},
+            onStreamStalled = { reason ->
+                stalledReason = reason
+                stalledLatch.countDown()
+            }
+        ).apply {
+            readPollTimeoutMs = 50
+            videoStallTimeoutMs = 100L
+            probeTimeoutMs = 120L
+        }
+
+        val job = CoroutineScope(Dispatchers.IO).launch {
+            client.connectAndStream("127.0.0.1", port)
+        }
+
+        assertTrue("Expected onStreamStalled to fire when ADB heartbeat times out", stalledLatch.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(stalledReason != null)
+        client.close()
+        job.cancel()
+        try { server.close() } catch (_: Exception) {}
+        serverThread.join(1000)
     }
 }

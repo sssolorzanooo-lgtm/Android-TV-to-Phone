@@ -94,8 +94,18 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     private var initialAutoConnectJob: Job? = null
     private var inactivityJob: Job? = null
     private var stillWatchingCountdownJob: Job? = null
+    private var streamWatchdogJob: Job? = null
     internal var idleMinuteMillis: Long = 60_000L
     internal var countdownTickMillis: Long = 1_000L
+    internal var watchdogPollIntervalMs: Long = 3_000L
+    internal var decoderStallTimeoutMs: Long = 10_000L
+    internal var totalSilenceFallbackTimeoutMs: Long = 18_000L
+    private val activeSessionToken = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile
+    private var isSilentRefreshInProgress: Boolean = false
+    private var consecutiveSilentRefreshFailures: Int = 0
+    @Volatile
+    private var lastStreamResetAtMs: Long = 0L
     private var isUserManualDisconnect: Boolean = false
     private var isPausedForScreenOff: Boolean = false
     private var isAppInForeground: Boolean = true
@@ -254,6 +264,8 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         initialAutoConnectJob = null
         isUserManualDisconnect = false
         isPausedForScreenOff = false
+        isSilentRefreshInProgress = false
+        consecutiveSilentRefreshFailures = 0
         surfaceDestroyedWhileStreaming = false
         wasDemoModeBeforePause = false
         pausedDevice = null
@@ -262,6 +274,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         reconnectJob?.cancel()
         reconnectJob = null
         disconnect()
+        val sessionToken = activeSessionToken.incrementAndGet()
         pendingAutoFullscreenOnConnect = applyAutoFullscreenOnConnect
         _uiState.update {
             it.copy(
@@ -281,20 +294,71 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
 
             // Check if user chose Scrcpy direct or ADB
             if (device.port == 27183 || config.protocol == StreamProtocol.SCRCPY_DIRECT_SOCKET) {
-                connectViaScrcpySocket(device)
+                connectViaScrcpySocket(device, isSilentRefresh = false, sessionToken = sessionToken)
             } else {
-                connectViaAdb(device)
+                connectViaAdb(device, isSilentRefresh = false, sessionToken = sessionToken)
             }
         }
     }
 
-    private suspend fun connectViaAdb(device: TvDevice) {
+    /**
+     * Silently refreshes the active TV stream in place without flashing connecting overlays,
+     * changing fullscreen/remote state, or resetting the Auto-Pause When Idle timer.
+     */
+    internal fun triggerSilentStreamRefresh(reason: String) {
+        val snapshot = _uiState.value
+        if (isUserManualDisconnect ||
+            isPausedForScreenOff ||
+            snapshot.isDemoMode ||
+            snapshot.activeDevice.ip.isBlank() ||
+            snapshot.connectionState != ConnectionState.CONNECTED_STREAMING ||
+            isSilentRefreshInProgress
+        ) {
+            return
+        }
+
+        isSilentRefreshInProgress = true
+        val refreshToken = activeSessionToken.incrementAndGet()
+        lastStreamResetAtMs = System.currentTimeMillis()
+        log("Silently refreshing stream in place: $reason")
+
+        // Tear down old network clients quietly without resetting UI state or inactivity timers
+        connectJob?.cancel()
+        connectJob = null
+        adbClient?.close()
+        adbClient = null
+        scrcpyClient?.close()
+        scrcpyClient = null
+        h264Decoder?.resetStreamSync()
+
+        val device = snapshot.activeDevice
+        val config = snapshot.streamConfig
+        connectJob = viewModelScope.launch(Dispatchers.IO) {
+            if (device.port == 27183 || config.protocol == StreamProtocol.SCRCPY_DIRECT_SOCKET) {
+                connectViaScrcpySocket(device, isSilentRefresh = true, sessionToken = refreshToken)
+            } else {
+                connectViaAdb(device, isSilentRefresh = true, sessionToken = refreshToken)
+            }
+        }
+    }
+
+    private suspend fun connectViaAdb(
+        device: TvDevice,
+        isSilentRefresh: Boolean = false,
+        sessionToken: Long = activeSessionToken.get()
+    ) {
         adbClient = AdbProtocolClient(
             context = getApplication(),
             crypto = adbCrypto,
             onStateChanged = { state, msg ->
-                if (isPausedForScreenOff) return@AdbProtocolClient
+                if (isPausedForScreenOff || sessionToken != activeSessionToken.get()) return@AdbProtocolClient
                 log("ADB: $msg")
+
+                if (isSilentRefresh) {
+                    handleSilentRefreshState(state, msg, sessionToken)
+                    return@AdbProtocolClient
+                }
+
                 val enterAutoFullscreen = state == ConnectionState.CONNECTED_STREAMING &&
                     pendingAutoFullscreenOnConnect &&
                     _uiState.value.streamConfig.autoFullscreenOnConnect
@@ -310,19 +374,39 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
                 if (state == ConnectionState.CONNECTED_STREAMING) {
+                    consecutiveSilentRefreshFailures = 0
                     reconnectJob?.cancel()
                     reconnectJob = null
                     resetInactivityTimer()
+                    lastStreamResetAtMs = System.currentTimeMillis()
                     if (currentSurface != null) {
                         initDecoder(currentSurface!!)
                     }
+                    startStreamWatchdog()
                 } else if ((state == ConnectionState.ERROR || state == ConnectionState.DISCONNECTED) && !isUserManualDisconnect) {
+                    streamWatchdogJob?.cancel()
+                    streamWatchdogJob = null
                     cancelInactivityTimers()
                     triggerAutoReconnect()
                 }
             },
             onVideoDataReceived = { bytes, offset, length ->
-                h264Decoder?.feedNalUnit(bytes, offset, length)
+                if (sessionToken == activeSessionToken.get()) {
+                    h264Decoder?.feedNalUnit(bytes, offset, length)
+                }
+            },
+            onStreamReset = {
+                if (sessionToken == activeSessionToken.get()) {
+                    lastStreamResetAtMs = System.currentTimeMillis()
+                    h264Decoder?.resetStreamSync()
+                    log("In-socket TV capture reset; awaiting fresh keyframe")
+                }
+            },
+            onStreamStalled = { reason ->
+                if (sessionToken == activeSessionToken.get() && !isPausedForScreenOff && !isUserManualDisconnect) {
+                    isSilentRefreshInProgress = false
+                    triggerSilentStreamRefresh(reason)
+                }
             }
         )
 
@@ -336,11 +420,21 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    private suspend fun connectViaScrcpySocket(device: TvDevice) {
+    private suspend fun connectViaScrcpySocket(
+        device: TvDevice,
+        isSilentRefresh: Boolean = false,
+        sessionToken: Long = activeSessionToken.get()
+    ) {
         scrcpyClient = ScrcpyDirectSocketClient(
             onStateChanged = { state, msg ->
-                if (isPausedForScreenOff) return@ScrcpyDirectSocketClient
+                if (isPausedForScreenOff || sessionToken != activeSessionToken.get()) return@ScrcpyDirectSocketClient
                 log("Scrcpy: $msg")
+
+                if (isSilentRefresh) {
+                    handleSilentRefreshState(state, msg, sessionToken)
+                    return@ScrcpyDirectSocketClient
+                }
+
                 val enterAutoFullscreen = state == ConnectionState.CONNECTED_STREAMING &&
                     pendingAutoFullscreenOnConnect &&
                     _uiState.value.streamConfig.autoFullscreenOnConnect
@@ -356,29 +450,135 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
                 if (state == ConnectionState.CONNECTED_STREAMING) {
+                    consecutiveSilentRefreshFailures = 0
                     reconnectJob?.cancel()
                     reconnectJob = null
                     resetInactivityTimer()
+                    lastStreamResetAtMs = System.currentTimeMillis()
                     if (currentSurface != null) {
                         initDecoder(currentSurface!!)
                     }
+                    startStreamWatchdog()
                 } else if ((state == ConnectionState.ERROR || state == ConnectionState.DISCONNECTED) && !isUserManualDisconnect) {
+                    streamWatchdogJob?.cancel()
+                    streamWatchdogJob = null
                     cancelInactivityTimers()
                     triggerAutoReconnect()
                 }
             },
             onVideoDataReceived = { bytes, isConfig, isKeyframe ->
-                h264Decoder?.feedScrcpyPacket(bytes, isConfig, isKeyframe)
+                if (sessionToken == activeSessionToken.get()) {
+                    h264Decoder?.feedScrcpyPacket(bytes, isConfig, isKeyframe)
+                }
             },
             onHeaderParsed = { header ->
-                if (header.width > 0 && header.height > 0) {
-                    streamSourceWidth = header.width
-                    streamSourceHeight = header.height
+                if (sessionToken == activeSessionToken.get()) {
+                    if (header.width > 0 && header.height > 0) {
+                        streamSourceWidth = header.width
+                        streamSourceHeight = header.height
+                    }
+                    log("Scrcpy server: ${header.deviceName} (${header.width}x${header.height})")
                 }
-                log("Scrcpy server: ${header.deviceName} (${header.width}x${header.height})")
+            },
+            onStreamStalled = { reason ->
+                if (sessionToken == activeSessionToken.get() && !isPausedForScreenOff && !isUserManualDisconnect) {
+                    isSilentRefreshInProgress = false
+                    triggerSilentStreamRefresh(reason)
+                }
             }
         )
         scrcpyClient?.connectAndStream(device.ip, device.port)
+    }
+
+    private fun handleSilentRefreshState(state: ConnectionState, msg: String, sessionToken: Long) {
+        when (state) {
+            ConnectionState.CONNECTED_STREAMING -> {
+                isSilentRefreshInProgress = false
+                consecutiveSilentRefreshFailures = 0
+                lastStreamResetAtMs = System.currentTimeMillis()
+                // Note: Intentionally do NOT reset inactivity timer or fullscreen/remote UI state
+                _uiState.update {
+                    it.copy(
+                        connectionState = ConnectionState.CONNECTED_STREAMING,
+                        statusMessage = msg
+                    )
+                }
+                if (currentSurface != null) {
+                    initDecoder(currentSurface!!)
+                }
+                startStreamWatchdog()
+            }
+            ConnectionState.AUTHENTICATING -> {
+                isSilentRefreshInProgress = false
+                _uiState.update {
+                    it.copy(
+                        connectionState = ConnectionState.AUTHENTICATING,
+                        statusMessage = msg
+                    )
+                }
+            }
+            ConnectionState.CONNECTING -> {
+                // Keep CONNECTED_STREAMING UI in place silently while reconnecting in background
+            }
+            ConnectionState.ERROR, ConnectionState.DISCONNECTED -> {
+                isSilentRefreshInProgress = false
+                if (!isUserManualDisconnect && sessionToken == activeSessionToken.get()) {
+                    val isCurrentlyConnected = _uiState.value.connectionState == ConnectionState.CONNECTED_STREAMING
+                    consecutiveSilentRefreshFailures++
+                    if (isCurrentlyConnected && consecutiveSilentRefreshFailures < 2 && _uiState.value.streamConfig.autoReconnect) {
+                        viewModelScope.launch {
+                            delay(1500)
+                            if (sessionToken == activeSessionToken.get() && !isPausedForScreenOff && !isUserManualDisconnect) {
+                                triggerSilentStreamRefresh("Retrying silent stream refresh (#$consecutiveSilentRefreshFailures)")
+                            }
+                        }
+                    } else {
+                        streamWatchdogJob?.cancel()
+                        streamWatchdogJob = null
+                        _uiState.update { it.copy(connectionState = state, statusMessage = msg) }
+                        cancelInactivityTimers()
+                        triggerAutoReconnect()
+                    }
+                }
+            }
+            else -> {}
+        }
+    }
+
+    internal fun applySilentRefreshStateForTest(state: ConnectionState, msg: String) {
+        handleSilentRefreshState(state, msg, activeSessionToken.get())
+    }
+
+    private fun startStreamWatchdog() {
+        streamWatchdogJob?.cancel()
+        streamWatchdogJob = viewModelScope.launch {
+            while (true) {
+                delay(watchdogPollIntervalMs)
+                val snapshot = _uiState.value
+                if (snapshot.connectionState != ConnectionState.CONNECTED_STREAMING ||
+                    snapshot.isDemoMode ||
+                    isPausedForScreenOff ||
+                    isUserManualDisconnect ||
+                    isSilentRefreshInProgress ||
+                    snapshot.isStillWatchingPromptVisible
+                ) {
+                    continue
+                }
+                val decoder = h264Decoder ?: continue
+                val now = System.currentTimeMillis()
+                val dataFresh = now - decoder.lastDataReceivedAtMs < 3_000L
+                val decodeStaleForMs = now - decoder.lastFrameDecodedAtMs
+                if (dataFresh && decodeStaleForMs >= decoderStallTimeoutMs) {
+                    triggerSilentStreamRefresh("Decoder output stalled for ${decodeStaleForMs}ms while data arrived")
+                    continue
+                }
+                val lastProgressAt = maxOf(decoder.lastDataReceivedAtMs, decoder.lastFrameDecodedAtMs, lastStreamResetAtMs)
+                val silentForMs = now - lastProgressAt
+                if (silentForMs >= totalSilenceFallbackTimeoutMs) {
+                    triggerSilentStreamRefresh("No video activity detected for ${silentForMs}ms")
+                }
+            }
+        }
     }
 
     private fun triggerAutoReconnect() {
@@ -403,12 +603,13 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
 
                 val device = _uiState.value.activeDevice
                 val config = _uiState.value.streamConfig
+                val attemptToken = activeSessionToken.incrementAndGet()
                 withContext(Dispatchers.IO) {
                     try {
                         if (device.port == 27183 || config.protocol == StreamProtocol.SCRCPY_DIRECT_SOCKET) {
-                            connectViaScrcpySocket(device)
+                            connectViaScrcpySocket(device, isSilentRefresh = false, sessionToken = attemptToken)
                         } else {
-                            connectViaAdb(device)
+                            connectViaAdb(device, isSilentRefresh = false, sessionToken = attemptToken)
                         }
                     } catch (e: Exception) {
                         log("Auto-reconnect attempt #$attempt error: ${e.message}")
@@ -516,6 +717,10 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         pausedDevice = _uiState.value.activeDevice
 
         cancelInactivityTimers()
+        streamWatchdogJob?.cancel()
+        streamWatchdogJob = null
+        activeSessionToken.incrementAndGet()
+        isSilentRefreshInProgress = false
         initialAutoConnectJob?.cancel()
         initialAutoConnectJob = null
         connectJob?.cancel()
@@ -690,6 +895,10 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     fun disconnect() {
         initialAutoConnectJob?.cancel()
         initialAutoConnectJob = null
+        streamWatchdogJob?.cancel()
+        streamWatchdogJob = null
+        activeSessionToken.incrementAndGet()
+        isSilentRefreshInProgress = false
         pendingAutoFullscreenOnConnect = false
         cancelInactivityTimers()
         connectJob?.cancel()
