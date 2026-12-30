@@ -1,6 +1,8 @@
 
 # Android TV to Phone
 
+<img width="1280" height="720" alt="android-tv-to-phone-banner-green" src="https://github.com/user-attachments/assets/0f02c2c9-9f0a-4054-91cd-c101de214cee" />
+
 Turn your Android phone or tablet into a wireless Android TV viewer and remote control.
 
 **Android TV to Phone** is an Android application designed to mirror and stream an Android TV's screen directly to your Android phone or tablet over a local Wi-Fi network.
