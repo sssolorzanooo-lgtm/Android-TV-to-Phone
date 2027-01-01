@@ -1,4 +1,3 @@
-
 # Android TV to Phone
 
 <img width="1280" height="720" alt="android-tv-to-phone-banner-green" src="https://github.com/user-attachments/assets/0f02c2c9-9f0a-4054-91cd-c101de214cee" />
