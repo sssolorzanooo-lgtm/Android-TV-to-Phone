@@ -1,10 +1,12 @@
 package com.example.ui.components
 
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.graphics.SurfaceTexture
+import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -63,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.model.AspectRatioMode
 import com.example.model.ConnectionState
+import com.example.model.HdrFixMode
 import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
@@ -83,6 +87,7 @@ fun MirroredVideoSurface(
     onRetryConnect: () -> Unit,
     onStartDemo: () -> Unit,
     onOpenGuide: () -> Unit,
+    onCycleHdrFixMode: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var tapRipplePos by remember { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -165,26 +170,32 @@ fun MirroredVideoSurface(
                 }
                 .testTag("mirrored_video_surface")
         ) {
+            // TextureView (not SurfaceView) so the HDR color filter can be applied to the video
             AndroidView(
                 factory = { ctx ->
-                    SurfaceView(ctx).apply {
-                        holder.addCallback(object : SurfaceHolder.Callback {
-                            override fun surfaceCreated(holder: SurfaceHolder) {
-                                onSurfaceCreated(holder.surface)
+                    TextureView(ctx).apply {
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            private var surface: android.view.Surface? = null
+
+                            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                                surface = android.view.Surface(texture).also(onSurfaceCreated)
                             }
 
-                            override fun surfaceChanged(
-                                holder: SurfaceHolder,
-                                format: Int,
-                                width: Int,
-                                height: Int
-                            ) {}
+                            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {}
 
-                            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                                 onSurfaceDestroyed()
+                                surface?.release()
+                                surface = null
+                                return true
                             }
-                        })
+
+                            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {}
+                        }
                     }
+                },
+                update = { view ->
+                    HdrFix.apply(view, uiState.isHdrFilterApplied)
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -248,6 +259,61 @@ fun MirroredVideoSurface(
                     }
                     else -> {}
                 }
+            }
+        }
+
+        // HDR color correction mode toggle (Off -> On -> Auto -> Off)
+        if (uiState.streamConfig.hdrFixEnabled &&
+            uiState.connectionState == ConnectionState.CONNECTED_STREAMING &&
+            !uiState.isFullscreen
+        ) {
+            val filterApplied = uiState.isHdrFilterApplied
+            val accentColor by animateColorAsState(
+                targetValue = if (filterApplied) NeonCyan else TextSecondary,
+                label = "hdr_fix_content_color"
+            )
+            val borderColor by animateColorAsState(
+                targetValue = if (filterApplied) NeonCyan.copy(alpha = 0.7f) else DarkBorder,
+                label = "hdr_fix_border_color"
+            )
+            val dotColor by animateColorAsState(
+                targetValue = if (filterApplied) NeonCyan else TextMuted.copy(alpha = 0.7f),
+                label = "hdr_fix_dot_color"
+            )
+            val label = when (uiState.hdrFixMode) {
+                HdrFixMode.OFF -> "HDR Fix: Off"
+                HdrFixMode.ON -> "HDR Fix: On"
+                HdrFixMode.AUTO -> if (uiState.autoHdrDetected) {
+                    "Auto · HDR Filter On"
+                } else {
+                    "Auto · HDR Filter Off"
+                }
+            }
+            OutlinedButton(
+                onClick = onCycleHdrFixMode,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, borderColor),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = DarkSurface.copy(alpha = 0.85f),
+                    contentColor = accentColor
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .testTag("hdr_fix_button")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(dotColor, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
     }

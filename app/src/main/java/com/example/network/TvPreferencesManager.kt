@@ -3,6 +3,7 @@ package com.example.network
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.model.AspectRatioMode
+import com.example.model.HdrFixMode
 import com.example.model.StreamConfig
 import com.example.model.StreamProtocol
 import com.example.model.StreamResolution
@@ -31,8 +32,26 @@ class TvPreferencesManager(context: Context) {
         private const val KEY_DISCONNECT_ON_SCREEN_OFF = "disconnect_on_screen_off"
         private const val KEY_INACTIVITY_PAUSE_ENABLED = "inactivity_pause_enabled"
         private const val KEY_INACTIVITY_TIMEOUT_MINUTES = "inactivity_timeout_minutes"
+        private const val KEY_HDR_FIX_ENABLED = "hdr_fix_enabled"
+        private const val KEY_HDR_FIX_MODE = "hdr_fix_mode"
         private const val KEY_HAS_SEEN_SETUP_GUIDE = "has_seen_setup_guide"
         private const val KEY_RECENT_DEVICES = "recent_devices_json"
+    }
+
+    fun getHdrFixModeForLaunch(): HdrFixMode {
+        val raw = prefs.getString(KEY_HDR_FIX_MODE, HdrFixMode.AUTO.name)
+        val saved = runCatching { HdrFixMode.valueOf(raw ?: HdrFixMode.AUTO.name) }
+            .getOrDefault(HdrFixMode.AUTO)
+        // Manual ON is temporary for the current session; revert to OFF on next launch.
+        if (saved == HdrFixMode.ON) {
+            saveHdrFixMode(HdrFixMode.OFF)
+            return HdrFixMode.OFF
+        }
+        return saved
+    }
+
+    fun saveHdrFixMode(mode: HdrFixMode) {
+        prefs.edit().putString(KEY_HDR_FIX_MODE, mode.name).apply()
     }
 
     fun hasSeenSetupGuide(): Boolean = prefs.getBoolean(KEY_HAS_SEEN_SETUP_GUIDE, false)
@@ -85,6 +104,7 @@ class TvPreferencesManager(context: Context) {
         val disconnectOnScreenOff = prefs.getBoolean(KEY_DISCONNECT_ON_SCREEN_OFF, true)
         val inactivityPauseEnabled = prefs.getBoolean(KEY_INACTIVITY_PAUSE_ENABLED, false)
         val inactivityTimeoutMinutes = prefs.getInt(KEY_INACTIVITY_TIMEOUT_MINUTES, 30).coerceIn(1, 180)
+        val hdrFixEnabled = prefs.getBoolean(KEY_HDR_FIX_ENABLED, true)
 
         return StreamConfig(
             resolution = resolution,
@@ -99,7 +119,8 @@ class TvPreferencesManager(context: Context) {
             autoReconnect = autoReconnect,
             disconnectOnScreenOff = disconnectOnScreenOff,
             inactivityPauseEnabled = inactivityPauseEnabled,
-            inactivityTimeoutMinutes = inactivityTimeoutMinutes
+            inactivityTimeoutMinutes = inactivityTimeoutMinutes,
+            hdrFixEnabled = hdrFixEnabled
         )
     }
 
@@ -118,6 +139,7 @@ class TvPreferencesManager(context: Context) {
             .putBoolean(KEY_DISCONNECT_ON_SCREEN_OFF, config.disconnectOnScreenOff)
             .putBoolean(KEY_INACTIVITY_PAUSE_ENABLED, config.inactivityPauseEnabled)
             .putInt(KEY_INACTIVITY_TIMEOUT_MINUTES, config.inactivityTimeoutMinutes.coerceIn(1, 180))
+            .putBoolean(KEY_HDR_FIX_ENABLED, config.hdrFixEnabled)
             .apply()
     }
 

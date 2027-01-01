@@ -185,7 +185,7 @@ class LandscapeSplitRemoteTest {
 
     @Test
     @Config(qualifiers = "w840dp-h420dp-land")
-    fun landscapeFullscreenExitReturnsToSideBySideSplitWithoutRecreatingSurfaceView() {
+    fun landscapeFullscreenExitReturnsToSideBySideSplitWithoutRecreatingTextureView() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val prefs = TvPreferencesManager(app)
         prefs.setHasSeenSetupGuide(true)
@@ -208,18 +208,18 @@ class LandscapeSplitRemoteTest {
         }
         composeTestRule.waitForIdle()
 
-        fun findSurfaceView(view: android.view.View?): android.view.SurfaceView? {
-            if (view is android.view.SurfaceView) return view
+        fun findTextureView(view: android.view.View?): android.view.TextureView? {
+            if (view is android.view.TextureView) return view
             if (view is android.view.ViewGroup) {
                 for (i in 0 until view.childCount) {
-                    findSurfaceView(view.getChildAt(i))?.let { return it }
+                    findTextureView(view.getChildAt(i))?.let { return it }
                 }
             }
             return null
         }
 
-        val initialSurfaceView = findSurfaceView(rootAndroidView)
-        assertTrue("Expected SurfaceView to be mounted initially", initialSurfaceView != null)
+        val initialTextureView = findTextureView(rootAndroidView)
+        assertTrue("Expected TextureView to be mounted initially", initialTextureView != null)
 
         // Enter fullscreen in landscape
         composeTestRule.onNodeWithTag("top_bar_fullscreen_button").performClick()
@@ -228,11 +228,11 @@ class LandscapeSplitRemoteTest {
         assertFalse(viewModel.uiState.value.isRemoteVisible)
         composeTestRule.onNodeWithTag("tv_remote_panel").assertDoesNotExist()
 
-        val fullscreenSurfaceView = findSurfaceView(rootAndroidView)
+        val fullscreenTextureView = findTextureView(rootAndroidView)
         org.junit.Assert.assertSame(
-            "SurfaceView must be preserved when entering landscape fullscreen",
-            initialSurfaceView,
-            fullscreenSurfaceView
+            "TextureView must be preserved when entering landscape fullscreen",
+            initialTextureView,
+            fullscreenTextureView
         )
 
         // Tap screen to reveal fullscreen_exit_button, then tap it to exit fullscreen
@@ -241,7 +241,7 @@ class LandscapeSplitRemoteTest {
         composeTestRule.onNodeWithTag("fullscreen_exit_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
 
-        // Should cleanly exit fullscreen, stay streaming, preserve SurfaceView, and auto-open side-by-side remote
+        // Should cleanly exit fullscreen, stay streaming, preserve TextureView, and auto-open side-by-side remote
         assertFalse(viewModel.uiState.value.isFullscreen)
         assertTrue(viewModel.uiState.value.isRemoteVisible)
         org.junit.Assert.assertEquals(
@@ -249,11 +249,11 @@ class LandscapeSplitRemoteTest {
             viewModel.uiState.value.connectionState
         )
 
-        val afterExitSurfaceView = findSurfaceView(rootAndroidView)
+        val afterExitTextureView = findTextureView(rootAndroidView)
         org.junit.Assert.assertSame(
-            "SurfaceView must NOT be recreated when exiting landscape fullscreen",
-            initialSurfaceView,
-            afterExitSurfaceView
+            "TextureView must NOT be recreated when exiting landscape fullscreen",
+            initialTextureView,
+            afterExitTextureView
         )
 
         val videoBounds = composeTestRule.onNodeWithTag("mirrored_video_surface").assertIsDisplayed().getBoundsInRoot()

@@ -14,6 +14,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 class H264Decoder(
     private val surface: Surface,
+    private val isLegacyDevice: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.O,
+    private val onAdaptiveLagSignal: () -> Unit = {},
     private val onStatsUpdated: (StreamStats) -> Unit
 ) {
     private val tag = "H264Decoder"
@@ -40,6 +42,12 @@ class H264Decoder(
     private var lastFrameCount = 0L
     private var lastByteCount = 0L
 
+    // Adaptive backlog tracking for legacy Android 7 devices
+    private val dropWindowLock = Any()
+    private var dropWindowStartMs = 0L
+    private var dropsInWindow = 0
+    private var lastLagSignalAtMs = 0L
+
     private var currentWidth = 1280
     private var currentHeight = 720
     private var isConfigured = false
@@ -55,7 +63,9 @@ class H264Decoder(
         val nalType: Int
     )
 
-    private val nalQueue = ArrayBlockingQueue<NalPacket>(180)
+    private val maxQueueCapacity = if (isLegacyDevice) 40 else 90
+    private val fastForwardThreshold = if (isLegacyDevice) 6 else 12
+    private val nalQueue = ArrayBlockingQueue<NalPacket>(maxQueueCapacity)
     @Volatile
     private var awaitingKeyframe = true
 
@@ -134,8 +144,11 @@ class H264Decoder(
             if (caps.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_AdaptivePlayback)) {
                 val maxSupportedW = caps.videoCapabilities?.supportedWidths?.upper ?: 1920
                 val maxSupportedH = caps.videoCapabilities?.supportedHeights?.upper ?: 1080
-                format.setInteger(MediaFormat.KEY_MAX_WIDTH, minOf(maxOf(width, 1920), maxSupportedW))
-                format.setInteger(MediaFormat.KEY_MAX_HEIGHT, minOf(maxOf(height, 1080), maxSupportedH))
+                // On Android 7 (< O), cap adaptive pool tightly to stream size to avoid wasting ION/gralloc memory
+                val targetMaxW = if (isLegacyDevice) width else maxOf(width, 1920)
+                val targetMaxH = if (isLegacyDevice) height else maxOf(height, 1080)
+                format.setInteger(MediaFormat.KEY_MAX_WIDTH, minOf(targetMaxW, maxSupportedW))
+                format.setInteger(MediaFormat.KEY_MAX_HEIGHT, minOf(targetMaxH, maxSupportedH))
             }
         } catch (_: Exception) {}
 
@@ -262,6 +275,32 @@ class H264Decoder(
     private fun enqueueNal(nalBytes: ByteArray, nalType: Int) {
         if (!isRunning.get()) return
         val packet = NalPacket(nalBytes, nalType)
+
+        // When backlog builds up and a fresh IDR keyframe arrives, jump straight to the IDR
+        // to eliminate multi-second lag without corrupting GOP references.
+        if (nalType == 5 && nalQueue.size > fastForwardThreshold) {
+            val preservedConfigs = mutableListOf<NalPacket>()
+            val drained = ArrayList<NalPacket>(nalQueue.size)
+            nalQueue.drainTo(drained)
+            var skipped = 0
+            for (item in drained) {
+                if (item.nalType == 7 || item.nalType == 8) {
+                    preservedConfigs.add(item)
+                } else {
+                    skipped++
+                }
+            }
+            if (skipped > 0) {
+                droppedFrames.addAndGet(skipped.toLong())
+                recordBacklogDrops(skipped)
+            }
+            for (cfg in preservedConfigs) {
+                nalQueue.offer(cfg)
+            }
+            nalQueue.offer(packet)
+            return
+        }
+
         if (nalQueue.offer(packet)) return
 
         // Queue is backed up (slow decoder on bursts). Never drop a single P-frame mid-GOP;
@@ -269,19 +308,58 @@ class H264Decoder(
         val preservedConfigs = mutableListOf<NalPacket>()
         val drained = ArrayList<NalPacket>(nalQueue.size)
         nalQueue.drainTo(drained)
+        var skipped = 0
         for (item in drained) {
             if (item.nalType == 7 || item.nalType == 8) {
                 preservedConfigs.add(item)
             } else {
-                droppedFrames.incrementAndGet()
+                skipped++
             }
+        }
+        if (skipped > 0) {
+            droppedFrames.addAndGet(skipped.toLong())
+            recordBacklogDrops(skipped)
         }
         awaitingKeyframe = true
         for (cfg in preservedConfigs) {
             nalQueue.offer(cfg)
         }
-        nalQueue.offer(packet)
+        if (nalType == 5 || nalType == 7 || nalType == 8) {
+            nalQueue.offer(packet)
+        }
     }
+
+    private fun recordBacklogDrops(count: Int) {
+        if (!isLegacyDevice || count <= 0) return
+        val now = System.currentTimeMillis()
+        var shouldSignal = false
+        synchronized(dropWindowLock) {
+            if (dropWindowStartMs == 0L || now - dropWindowStartMs > 8_000L) {
+                dropWindowStartMs = now
+                dropsInWindow = 0
+            }
+            dropsInWindow += count
+            if (dropsInWindow >= 12 && now - lastLagSignalAtMs >= 15_000L) {
+                lastLagSignalAtMs = now
+                dropsInWindow = 0
+                shouldSignal = true
+            }
+        }
+        if (shouldSignal) {
+            onAdaptiveLagSignal()
+        }
+    }
+
+    internal fun enqueueNalForTest(nalBytes: ByteArray, nalType: Int) {
+        isRunning.set(true)
+        enqueueNal(nalBytes, nalType)
+    }
+
+    internal fun queueSizeForTest(): Int = nalQueue.size
+
+    internal fun maxQueueCapacityForTest(): Int = maxQueueCapacity
+
+    internal fun droppedFramesForTest(): Long = droppedFrames.get()
 
     private fun requestKeyframeResync() {
         awaitingKeyframe = true
@@ -401,11 +479,12 @@ class H264Decoder(
     private fun queueNalToCodec(data: ByteArray, flags: Int, ptsUs: Long): Boolean {
         val activeCodec = synchronized(codecLock) { codec } ?: return false
         try {
-            // Wait up to ~200ms (20 x 10ms) for a free input buffer so slower Android 7
-            // hardware decoders do not drop P-frames and cause reference corruption/ghosting.
+            // Wait patiently for a free input buffer (up to ~300ms on Android 7) so temporary
+            // decoder pauses do not drop a P-frame and freeze playback until the next IDR.
             var inputIndex = -1
             var attempts = 0
-            while (isRunning.get() && attempts < 20) {
+            val maxAttempts = if (isLegacyDevice) 30 else 20
+            while (isRunning.get() && attempts < maxAttempts) {
                 inputIndex = activeCodec.dequeueInputBuffer(10_000L)
                 if (inputIndex >= 0) break
                 attempts++
@@ -425,6 +504,7 @@ class H264Decoder(
                 }
             } else {
                 droppedFrames.incrementAndGet()
+                recordBacklogDrops(1)
                 return false
             }
         } catch (e: Exception) {
@@ -439,26 +519,38 @@ class H264Decoder(
         codecConfigSent = false
         synchronized(codecLock) {
             if (!isRunning.get()) return
-            try {
-                codecGeneration++
-                codec?.flush()
-            } catch (e: Exception) {
-                Log.w(tag, "Codec flush failed, reinitializing decoder: ${e.message}")
+            // On Android 7 (API < 26), MediaCodec.flush() can hang OMX decoders after restarts;
+            // recreate the MediaCodec instance cleanly instead.
+            if (!isLegacyDevice) {
                 try {
-                    codec?.stop()
-                    codec?.release()
-                } catch (_: Exception) {}
-                codec = null
-                try {
-                    val newCodec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-                    configureCodecSafely(newCodec, currentWidth, currentHeight)
-                    newCodec.start()
-                    codec = newCodec
                     codecGeneration++
-                } catch (re: Exception) {
-                    Log.e(tag, "Codec reinit failed: ${re.message}")
+                    codec?.flush()
+                    return
+                } catch (e: Exception) {
+                    Log.w(tag, "Codec flush failed, reinitializing decoder: ${e.message}")
                 }
+            } else {
+                Log.w(tag, "Reinitializing Android 7 MediaCodec cleanly instead of flush()")
             }
+            recreateCodecLocked()
+        }
+    }
+
+    private fun recreateCodecLocked() {
+        codecGeneration++
+        try {
+            codec?.stop()
+            codec?.release()
+        } catch (_: Exception) {}
+        codec = null
+        try {
+            val newCodec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            configureCodecSafely(newCodec, currentWidth, currentHeight)
+            newCodec.start()
+            codec = newCodec
+            codecGeneration++
+        } catch (re: Exception) {
+            Log.e(tag, "Codec reinit failed: ${re.message}")
         }
     }
 

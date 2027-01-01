@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -16,6 +17,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.model.AspectRatioMode
 import com.example.model.ConnectionState
+import com.example.model.HdrFixMode
 import com.example.model.StreamConfig
 import com.example.model.StreamProtocol
 import com.example.model.StreamResolution
@@ -28,6 +30,8 @@ import com.example.stream.AdbCrypto
 import com.example.stream.AdbProtocolClient
 import com.example.stream.DemoStreamGenerator
 import com.example.stream.H264Decoder
+import com.example.stream.HdrFixDebouncer
+import com.example.stream.HdrSignalDetector
 import com.example.stream.ScrcpyDirectSocketClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,8 +63,17 @@ data class TvMirrorUiState(
     val isDemoMode: Boolean = false,
     val isStillWatchingPromptVisible: Boolean = false,
     val stillWatchingRemainingSeconds: Int = TvMirrorViewModel.STILL_WATCHING_COUNTDOWN_SECONDS,
+    val hdrFixMode: HdrFixMode = HdrFixMode.AUTO,
+    val autoHdrDetected: Boolean = false,
     val connectionLogs: List<String> = emptyList()
-)
+) {
+    val isHdrFilterApplied: Boolean
+        get() = streamConfig.hdrFixEnabled && when (hdrFixMode) {
+            HdrFixMode.OFF -> false
+            HdrFixMode.ON -> true
+            HdrFixMode.AUTO -> autoHdrDetected
+        }
+}
 
 class TvMirrorViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
@@ -72,6 +85,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     private val adbCrypto = AdbCrypto(application)
 
     private val initialConfig = prefsManager.getStreamConfig()
+    private val initialHdrFixMode = prefsManager.getHdrFixModeForLaunch()
     private val isFirstLaunch = !prefsManager.hasSeenSetupGuide()
     private var pendingConnectAfterFirstGuide: Boolean = isFirstLaunch
 
@@ -82,6 +96,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
             streamConfig = initialConfig,
             isRemoteVisible = initialConfig.enableRemoteControl,
             showStatsHud = initialConfig.showStatsHud,
+            hdrFixMode = initialHdrFixMode,
             isGuideOpen = isFirstLaunch,
             localIp = scanner.getLocalIpAddress() ?: "Wi-Fi not connected"
         )
@@ -95,17 +110,27 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
     private var inactivityJob: Job? = null
     private var stillWatchingCountdownJob: Job? = null
     private var streamWatchdogJob: Job? = null
+    private var hdrDetectionJob: Job? = null
+    private val hdrDebouncer = HdrFixDebouncer(requiredConsecutive = 2)
+    internal var hdrPollIntervalMs: Long = 2_000L
+    internal var hdrQueryProvider: (suspend () -> String?)? = null
     internal var idleMinuteMillis: Long = 60_000L
     internal var countdownTickMillis: Long = 1_000L
-    internal var watchdogPollIntervalMs: Long = 3_000L
-    internal var decoderStallTimeoutMs: Long = 10_000L
-    internal var totalSilenceFallbackTimeoutMs: Long = 18_000L
+    internal var isLegacyAndroid7: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+    internal var watchdogPollIntervalMs: Long = if (isLegacyAndroid7) 1_500L else 3_000L
+    internal var decoderStallTimeoutMs: Long = if (isLegacyAndroid7) 4_500L else 10_000L
+    internal var totalSilenceFallbackTimeoutMs: Long = if (isLegacyAndroid7) 9_000L else 18_000L
     private val activeSessionToken = java.util.concurrent.atomic.AtomicLong(0L)
     @Volatile
     private var isSilentRefreshInProgress: Boolean = false
     private var consecutiveSilentRefreshFailures: Int = 0
     @Volatile
     private var lastStreamResetAtMs: Long = 0L
+    @Volatile
+    private var adaptiveStepLevel: Int = 0
+    @Volatile
+    private var lastAdaptiveStepDownAtMs: Long = 0L
+    private var wifiLock: WifiManager.WifiLock? = null
     private var isUserManualDisconnect: Boolean = false
     private var isPausedForScreenOff: Boolean = false
     private var isAppInForeground: Boolean = true
@@ -236,12 +261,100 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         demoGenerator = null
     }
 
+    internal fun applyWatchdogProfile(legacyAndroid7: Boolean = isLegacyAndroid7) {
+        isLegacyAndroid7 = legacyAndroid7
+        if (legacyAndroid7) {
+            watchdogPollIntervalMs = 1_500L
+            decoderStallTimeoutMs = 4_500L
+            totalSilenceFallbackTimeoutMs = 9_000L
+        } else {
+            watchdogPollIntervalMs = 3_000L
+            decoderStallTimeoutMs = 10_000L
+            totalSilenceFallbackTimeoutMs = 18_000L
+        }
+    }
+
+    internal fun computeEffectiveCaptureParams(
+        config: StreamConfig,
+        legacyDevice: Boolean = isLegacyAndroid7,
+        stepLevel: Int = adaptiveStepLevel
+    ): Triple<Int, Int, Int> {
+        val baseW = config.resolution.width
+        val baseH = config.resolution.height
+        val baseBitrate = config.bitrateMbps
+        if (!legacyDevice) {
+            return Triple(baseW, baseH, baseBitrate)
+        }
+        return when {
+            stepLevel <= 0 -> Triple(baseW, baseH, minOf(baseBitrate, 3))
+            stepLevel == 1 -> Triple(minOf(baseW, 1280), minOf(baseH, 720), minOf(baseBitrate, 2))
+            else -> Triple(minOf(baseW, 854), minOf(baseH, 480), minOf(baseBitrate, 2))
+        }
+    }
+
+    private fun acquireWifiLock() {
+        try {
+            if (wifiLock == null) {
+                val wifiManager = getApplication<Application>().applicationContext
+                    .getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wifiManager.createWifiLock(mode, "TVMirror:StreamLock").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (wifiLock?.isHeld == false) {
+                wifiLock?.acquire()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to acquire Wi-Fi lock: ${e.message}")
+        }
+    }
+
+    private fun releaseWifiLock() {
+        try {
+            if (wifiLock?.isHeld == true) {
+                wifiLock?.release()
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun handleAdaptiveLagSignal() {
+        val now = System.currentTimeMillis()
+        val snapshot = _uiState.value
+        if (!isLegacyAndroid7 ||
+            snapshot.isDemoMode ||
+            snapshot.connectionState != ConnectionState.CONNECTED_STREAMING ||
+            isSilentRefreshInProgress ||
+            isPausedForScreenOff ||
+            isUserManualDisconnect ||
+            adaptiveStepLevel >= 2 ||
+            now - lastAdaptiveStepDownAtMs < 20_000L
+        ) {
+            return
+        }
+        adaptiveStepLevel++
+        lastAdaptiveStepDownAtMs = now
+        val (w, h, mbps) = computeEffectiveCaptureParams(snapshot.streamConfig)
+        log("Android 7 adaptive smoothness: tuning live stream to ${w}x${h} @ ${mbps} Mbps")
+        triggerSilentStreamRefresh("Adaptive smoothness step #$adaptiveStepLevel (${w}x${h} @ ${mbps} Mbps)")
+    }
+
     private fun initDecoder(surface: Surface) {
         h264Decoder?.release()
         val config = _uiState.value.streamConfig
-        val targetWidth = streamSourceWidth ?: config.resolution.width
-        val targetHeight = streamSourceHeight ?: config.resolution.height
-        h264Decoder = H264Decoder(surface) { stats ->
+        val (effectiveW, effectiveH, _) = computeEffectiveCaptureParams(config)
+        val targetWidth = streamSourceWidth ?: effectiveW
+        val targetHeight = streamSourceHeight ?: effectiveH
+        h264Decoder = H264Decoder(
+            surface = surface,
+            isLegacyDevice = isLegacyAndroid7,
+            onAdaptiveLagSignal = { handleAdaptiveLagSignal() }
+        ) { stats ->
             _uiState.update { it.copy(streamStats = stats) }
         }.apply {
             init(targetWidth, targetHeight)
@@ -266,6 +379,8 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         isPausedForScreenOff = false
         isSilentRefreshInProgress = false
         consecutiveSilentRefreshFailures = 0
+        adaptiveStepLevel = 0
+        lastAdaptiveStepDownAtMs = 0L
         surfaceDestroyedWhileStreaming = false
         wasDemoModeBeforePause = false
         pausedDevice = null
@@ -377,15 +492,18 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
                     consecutiveSilentRefreshFailures = 0
                     reconnectJob?.cancel()
                     reconnectJob = null
+                    acquireWifiLock()
                     resetInactivityTimer()
                     lastStreamResetAtMs = System.currentTimeMillis()
                     if (currentSurface != null) {
                         initDecoder(currentSurface!!)
                     }
                     startStreamWatchdog()
+                    syncHdrDetectionPolling()
                 } else if ((state == ConnectionState.ERROR || state == ConnectionState.DISCONNECTED) && !isUserManualDisconnect) {
                     streamWatchdogJob?.cancel()
                     streamWatchdogJob = null
+                    stopHdrDetectionPolling(resetDetected = true)
                     cancelInactivityTimers()
                     triggerAutoReconnect()
                 }
@@ -411,12 +529,13 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         )
 
         val config = _uiState.value.streamConfig
+        val (effectiveWidth, effectiveHeight, effectiveBitrate) = computeEffectiveCaptureParams(config)
         adbClient?.connectAndStream(
             ip = device.ip,
             port = device.port,
-            width = config.resolution.width,
-            height = config.resolution.height,
-            bitrateMbps = config.bitrateMbps
+            width = effectiveWidth,
+            height = effectiveHeight,
+            bitrateMbps = effectiveBitrate
         )
     }
 
@@ -453,6 +572,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
                     consecutiveSilentRefreshFailures = 0
                     reconnectJob?.cancel()
                     reconnectJob = null
+                    acquireWifiLock()
                     resetInactivityTimer()
                     lastStreamResetAtMs = System.currentTimeMillis()
                     if (currentSurface != null) {
@@ -496,6 +616,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
                 isSilentRefreshInProgress = false
                 consecutiveSilentRefreshFailures = 0
                 lastStreamResetAtMs = System.currentTimeMillis()
+                acquireWifiLock()
                 // Note: Intentionally do NOT reset inactivity timer or fullscreen/remote UI state
                 _uiState.update {
                     it.copy(
@@ -549,6 +670,25 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         handleSilentRefreshState(state, msg, activeSessionToken.get())
     }
 
+    internal fun evaluateStreamHealth(
+        nowMs: Long,
+        lastDataAtMs: Long,
+        lastDecodedAtMs: Long,
+        lastResetAtMs: Long
+    ): String? {
+        val decodeStaleForMs = nowMs - maxOf(lastDecodedAtMs, lastResetAtMs)
+        val dataArrivedSinceLastDecode = lastDataAtMs > lastDecodedAtMs
+        if (dataArrivedSinceLastDecode && decodeStaleForMs >= decoderStallTimeoutMs) {
+            return "Decoder output stalled for ${decodeStaleForMs}ms while video data arrived"
+        }
+        val lastProgressAt = maxOf(lastDataAtMs, lastDecodedAtMs, lastResetAtMs)
+        val silentForMs = nowMs - lastProgressAt
+        if (silentForMs >= totalSilenceFallbackTimeoutMs) {
+            return "No video activity detected for ${silentForMs}ms"
+        }
+        return null
+    }
+
     private fun startStreamWatchdog() {
         streamWatchdogJob?.cancel()
         streamWatchdogJob = viewModelScope.launch {
@@ -565,17 +705,14 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
                     continue
                 }
                 val decoder = h264Decoder ?: continue
-                val now = System.currentTimeMillis()
-                val dataFresh = now - decoder.lastDataReceivedAtMs < 3_000L
-                val decodeStaleForMs = now - decoder.lastFrameDecodedAtMs
-                if (dataFresh && decodeStaleForMs >= decoderStallTimeoutMs) {
-                    triggerSilentStreamRefresh("Decoder output stalled for ${decodeStaleForMs}ms while data arrived")
-                    continue
-                }
-                val lastProgressAt = maxOf(decoder.lastDataReceivedAtMs, decoder.lastFrameDecodedAtMs, lastStreamResetAtMs)
-                val silentForMs = now - lastProgressAt
-                if (silentForMs >= totalSilenceFallbackTimeoutMs) {
-                    triggerSilentStreamRefresh("No video activity detected for ${silentForMs}ms")
+                val reason = evaluateStreamHealth(
+                    nowMs = System.currentTimeMillis(),
+                    lastDataAtMs = decoder.lastDataReceivedAtMs,
+                    lastDecodedAtMs = decoder.lastFrameDecodedAtMs,
+                    lastResetAtMs = lastStreamResetAtMs
+                )
+                if (reason != null) {
+                    triggerSilentStreamRefresh(reason)
                 }
             }
         }
@@ -719,6 +856,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         cancelInactivityTimers()
         streamWatchdogJob?.cancel()
         streamWatchdogJob = null
+        stopHdrDetectionPolling(resetDetected = true)
         activeSessionToken.incrementAndGet()
         isSilentRefreshInProgress = false
         initialAutoConnectJob?.cancel()
@@ -735,6 +873,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         h264Decoder = null
         demoGenerator?.stop()
         demoGenerator = null
+        releaseWifiLock()
 
         _uiState.update {
             it.copy(
@@ -897,6 +1036,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         initialAutoConnectJob = null
         streamWatchdogJob?.cancel()
         streamWatchdogJob = null
+        stopHdrDetectionPolling(resetDetected = true)
         activeSessionToken.incrementAndGet()
         isSilentRefreshInProgress = false
         pendingAutoFullscreenOnConnect = false
@@ -911,6 +1051,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         h264Decoder = null
         demoGenerator?.stop()
         demoGenerator = null
+        releaseWifiLock()
 
         _uiState.update {
             it.copy(
@@ -1004,13 +1145,103 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun cycleHdrFixMode() {
+        reportUserInteraction()
+        triggerHaptic()
+        if (!_uiState.value.streamConfig.hdrFixEnabled) return
+        val nextMode = _uiState.value.hdrFixMode.next()
+        prefsManager.saveHdrFixMode(nextMode)
+        hdrDebouncer.reset(false)
+        _uiState.update {
+            it.copy(
+                hdrFixMode = nextMode,
+                autoHdrDetected = false
+            )
+        }
+        log("HDR Fix mode switched to ${nextMode.name}")
+        syncHdrDetectionPolling()
+    }
+
+    internal fun syncHdrDetectionPolling() {
+        val state = _uiState.value
+        val shouldPoll = state.streamConfig.hdrFixEnabled &&
+            state.hdrFixMode == HdrFixMode.AUTO &&
+            state.connectionState == ConnectionState.CONNECTED_STREAMING &&
+            !state.isDemoMode
+        if (!shouldPoll) {
+            stopHdrDetectionPolling(resetDetected = true)
+            return
+        }
+        if (hdrDetectionJob?.isActive == true) return
+
+        hdrDebouncer.reset(false)
+        hdrDetectionJob = viewModelScope.launch {
+            while (true) {
+                val cur = _uiState.value
+                if (!cur.streamConfig.hdrFixEnabled ||
+                    cur.hdrFixMode != HdrFixMode.AUTO ||
+                    cur.connectionState != ConnectionState.CONNECTED_STREAMING ||
+                    cur.isDemoMode
+                ) {
+                    stopHdrDetectionPolling(resetDetected = true)
+                    break
+                }
+
+                // Treat query failure, timeout, or empty output as no HDR (falls back to unfiltered playback)
+                val rawOutput = try {
+                    val custom = hdrQueryProvider
+                    if (custom != null) {
+                        custom()
+                    } else {
+                        adbClient?.queryShell(HdrSignalDetector.DUMPSYS_HDR_COMMAND, timeoutMs = 1_500L)
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+                val detectedThisPoll = if (rawOutput.isNullOrBlank()) {
+                    false
+                } else {
+                    HdrSignalDetector.detectHdr(rawOutput)
+                }
+
+                val stableDetected = hdrDebouncer.record(detectedThisPoll)
+                if (_uiState.value.autoHdrDetected != stableDetected) {
+                    _uiState.update { it.copy(autoHdrDetected = stableDetected) }
+                    log(if (stableDetected) "Auto HDR Fix: HDR Filter On" else "Auto HDR Fix: HDR Filter Off")
+                }
+
+                delay(hdrPollIntervalMs)
+            }
+        }
+    }
+
+    private fun stopHdrDetectionPolling(resetDetected: Boolean) {
+        hdrDetectionJob?.cancel()
+        hdrDetectionJob = null
+        if (resetDetected) {
+            hdrDebouncer.reset(false)
+            if (_uiState.value.autoHdrDetected) {
+                _uiState.update { it.copy(autoHdrDetected = false) }
+            }
+        }
+    }
+
     fun updateConfig(config: StreamConfig) {
+        adaptiveStepLevel = 0
+        lastAdaptiveStepDownAtMs = 0L
         val wasRemoteEnabled = _uiState.value.streamConfig.enableRemoteControl
+        val wasHdrEnabled = _uiState.value.streamConfig.hdrFixEnabled
+        val nextHdrMode = when {
+            !wasHdrEnabled && config.hdrFixEnabled -> prefsManager.getHdrFixModeForLaunch()
+            else -> _uiState.value.hdrFixMode
+        }
         _uiState.update {
             it.copy(
                 activeDevice = it.activeDevice.copy(isAutoConnect = config.autoConnectOnLaunch),
                 streamConfig = config,
                 showStatsHud = config.showStatsHud,
+                hdrFixMode = nextHdrMode,
+                autoHdrDetected = if (!config.hdrFixEnabled) false else it.autoHdrDetected,
                 isRemoteVisible = when {
                     !config.enableRemoteControl -> false
                     !wasRemoteEnabled && config.enableRemoteControl -> true
@@ -1019,12 +1250,13 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
             )
         }
         prefsManager.saveStreamConfig(config)
+        syncHdrDetectionPolling()
         if (config.inactivityPauseEnabled) {
             resetInactivityTimer()
         } else {
             cancelInactivityTimers()
         }
-        log("Updated stream config: ${config.resolution.label}, ${config.bitrateMbps} Mbps, HUD: ${config.showStatsHud}, AutoReconnect: ${config.autoReconnect}, IdlePause: ${config.inactivityPauseEnabled} (${config.inactivityTimeoutMinutes}m)")
+        log("Updated stream config: ${config.resolution.label}, ${config.bitrateMbps} Mbps, HUD: ${config.showStatsHud}, AutoReconnect: ${config.autoReconnect}, IdlePause: ${config.inactivityPauseEnabled} (${config.inactivityTimeoutMinutes}m), HDRFix: ${config.hdrFixEnabled}")
     }
 
     fun toggleRemote() {
@@ -1117,6 +1349,7 @@ class TvMirrorViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         super.onCleared()
+        releaseWifiLock()
         try {
             getApplication<Application>().unregisterReceiver(screenStateReceiver)
         } catch (_: Exception) {}

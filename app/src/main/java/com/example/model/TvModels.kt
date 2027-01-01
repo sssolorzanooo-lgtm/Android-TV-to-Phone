@@ -40,6 +40,18 @@ data class TvDevice(
     val latencyMs: Long = 0L
 )
 
+enum class HdrFixMode {
+    OFF,
+    ON,
+    AUTO;
+
+    fun next(): HdrFixMode = when (this) {
+        OFF -> ON
+        ON -> AUTO
+        AUTO -> OFF
+    }
+}
+
 data class StreamConfig(
     val resolution: StreamResolution = StreamResolution.RES_720P,
     val bitrateMbps: Int = 4,
@@ -55,7 +67,8 @@ data class StreamConfig(
     val autoReconnect: Boolean = true,
     val disconnectOnScreenOff: Boolean = true,
     val inactivityPauseEnabled: Boolean = false,
-    val inactivityTimeoutMinutes: Int = 30
+    val inactivityTimeoutMinutes: Int = 30,
+    val hdrFixEnabled: Boolean = true
 )
 
 data class StreamStats(

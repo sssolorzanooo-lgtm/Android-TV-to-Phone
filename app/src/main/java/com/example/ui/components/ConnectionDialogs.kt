@@ -426,6 +426,7 @@ fun SettingsDialog(
     var disconnectOnScreenOff by remember { mutableStateOf(config.disconnectOnScreenOff) }
     var inactivityPauseEnabled by remember { mutableStateOf(config.inactivityPauseEnabled) }
     var inactivityTimeoutMinutes by remember { mutableIntStateOf(config.inactivityTimeoutMinutes.coerceIn(1, 180)) }
+    var hdrFixEnabled by remember { mutableStateOf(config.hdrFixEnabled) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -701,6 +702,30 @@ fun SettingsDialog(
                     }
                 }
 
+                // HDR Fix master toggle (completely disables polling, filter, and overlay button when off)
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DarkSurfaceVariant)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("HDR Fix", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Show HDR Fix button on video and enable automatic HDR/Dolby Vision detection", color = TextSecondary, fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = hdrFixEnabled,
+                            onCheckedChange = { hdrFixEnabled = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = DarkBackground, checkedTrackColor = NeonCyan),
+                            modifier = Modifier.testTag("hdr_fix_enabled_switch")
+                        )
+                    }
+                }
+
                 // Auto-Connect on Launch
                 item {
                     Row(
@@ -790,7 +815,8 @@ fun SettingsDialog(
                                 autoReconnect = autoReconnect,
                                 disconnectOnScreenOff = disconnectOnScreenOff,
                                 inactivityPauseEnabled = inactivityPauseEnabled,
-                                inactivityTimeoutMinutes = inactivityTimeoutMinutes
+                                inactivityTimeoutMinutes = inactivityTimeoutMinutes,
+                                hdrFixEnabled = hdrFixEnabled
                             )
                             onSaveConfig(newConfig)
                             onDismiss()

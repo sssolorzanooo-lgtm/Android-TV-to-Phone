@@ -1,0 +1,1228 @@
+Build configuration: [sf PRESENT_TIME_OFFSET=0 FORCE_HWC_FOR_RBG_TO_YUV=0 MAX_VIRT_DISPLAY_DIM=0 RUNNING_WITHOUT_SYNC_FRAMEWORK=0 NUM_FRAMEBUFFER_SURFACE_BUFFERS=2] [libui] [libgui]
+
+Display identification data:
+Display 0 (HWC display 0): no identification data
+
+Wide-Color information:
+Device has wide color built-in display: 1
+Device uses color management: 1
+DisplayColorSetting: Managed
+Display 0 color modes:
+    ColorMode::NATIVE (0)
+    ColorMode::BT709 (5)
+    ColorMode::SRGB (7)
+    ColorMode::DISPLAY_P3 (9)
+    ColorMode::BT2100_PQ (11)
+    Current color mode: ColorMode::SRGB (7)
+
+Sync configuration: [using: EGL_ANDROID_native_fence_sync EGL_KHR_wait_sync]
+
+Scheduler:
++  Idle timer: off
++  Touch timer: off
++  Use content detection: off
+
+ScreenOff: 1d10:00:44.123
+60fps: 0d07:39:47.205
+
+           app phase:    100000 ns	         SF phase:    100000 ns
+     later app phase:    100000 ns	   later SF phase:   8433334 ns
+     early app phase:    100000 ns	   early SF phase:    100000 ns
+  GL early app phase:    100000 ns	GL early SF phase:    100000 ns
+next VSYNC threshold: 9223372036854775807 ns
+      present offset:         0 ns	     VSYNC period:  16683333 ns
+
+DesiredDisplayConfigSpecs (DisplayManager): default config ID: 0, primary range: [0.00 60.00], app request range: [0.00 inf]
+
+(config override by backdoor: no)
+
+app: state=Idle VSyncState={displayId=0, count=160997}
+  pending events (count=0):
+  connections (count=26):
+    Connection{0x2137c0dbd0, VSyncRequest::None}
+    Connection{0x2137c137b0, VSyncRequest::None}
+    Connection{0x2137c13510, VSyncRequest::None}
+    Connection{0x2137c12390, VSyncRequest::None}
+    Connection{0x2137c12e10, VSyncRequest::None}
+    Connection{0x2137c0c0b0, VSyncRequest::None}
+    Connection{0x2137c10950, VSyncRequest::None}
+    Connection{0x2137c13190, VSyncRequest::None}
+    Connection{0x2137c13cf0, VSyncRequest::None}
+    Connection{0x2137c13430, VSyncRequest::None}
+    Connection{0x2137c13b30, VSyncRequest::None}
+    Connection{0x2137c12010, VSyncRequest::None}
+    Connection{0x2137c11830, VSyncRequest::None}
+    Connection{0x2137c11590, VSyncRequest::None}
+    Connection{0x2137c119f0, VSyncRequest::None}
+    Connection{0x2137c13270, VSyncRequest::None}
+    Connection{0x2137c14070, VSyncRequest::None}
+    Connection{0x2137c11c90, VSyncRequest::None}
+    Connection{0x2137c153b0, VSyncRequest::None}
+    Connection{0x2137c16ed0, VSyncRequest::None}
+    Connection{0x2137c14a10, VSyncRequest::None}
+    Connection{0x2137c12630, VSyncRequest::None}
+    Connection{0x2137c0cdd0, VSyncRequest::None}
+    Connection{0x2137c11e50, VSyncRequest::None}
+    Connection{0x2137c14770, VSyncRequest::None}
+    Connection{0x2137c13eb0, VSyncRequest::None}
+VsyncReactor in use
+Has 1 unfired fences
+mInternalIgnoreFences=0 mExternalIgnoreFences=0
+mMoreSamplesNeeded=0 mPeriodConfirmationInProgress=0
+mPeriodTransitioningTo=nullptr
+No Last HW vsync
+CallbackRepeaters:
+	app: mPeriod=16.68 last vsync time -293.31ms relative to now (stopped)
+	SamplingThreadDispSyncListener: mPeriod=16.68 last vsync time -26.38ms relative to now (stopped)
+	sf: mPeriod=16.68 last vsync time 6.99ms relative to now (running)
+VSyncTracker:
+	mIdealPeriod=16.68
+	Refresh Rate Map:
+		For ideal period 16.68ms: period = 16.68ms, intercept = -4731
+		For ideal period 16.67ms: period = 16.67ms, intercept = 0
+VSyncDispatch:
+	Timer:
+		DebugState: Waiting
+	mTimerSlack: 0.50ms mMinVsyncDistance: 3.00ms
+	mIntendedWakeupTime: 7.08ms from now
+	mLastTimerCallback: 9.57ms ago mLastTimerSchedule: 9.26ms ago
+	Callbacks:
+		app:  
+			mWorkDuration: 16.58ms mEarliestVsync: -293.35ms relative to now
+			mLastDispatchTime: 293.35ms ago
+		SamplingThreadDispSyncListener:  
+			mWorkDuration: 19.68ms mEarliestVsync: -26.41ms relative to now
+			mLastDispatchTime: 26.42ms ago
+		sf:  [wake up in 7.06ms for vsync 23.64ms from now]
+			mWorkDuration: 16.58ms mEarliestVsync: 6.96ms relative to now
+			mLastDispatchTime: -6.96ms ago
+
+Static screen stats:
+  < 1 frames: 4495.821 s (16.3%)
+  < 2 frames: 8024.016 s (29.1%)
+  < 3 frames: 9172.793 s (33.3%)
+  < 4 frames: 2968.806 s (10.8%)
+  < 5 frames: 25.362 s (0.1%)
+  < 6 frames: 32.205 s (0.1%)
+  < 7 frames: 66.168 s (0.2%)
+  7+ frames: 2794.391 s (10.1%)
+
+Total missed frame count: 573217
+HWC missed frame count: 573060
+GPU missed frame count: 98151
+
+Buffering stats:
+  [Layer name] <Active time> <Two buffer> <Double buffered> <Triple buffered>
+  [SurfaceView - io.gh.reisxd.tizentube.cobalt/dev.cobalt.app.MainActivity#0] 15542.57 0.000 0.660 0.340
+  [SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0] 8346.90 0.000 0.998 0.002
+  [com.spocky.projengmenu/com.spocky.projengmenu.ui.home.MainActivity#0] 449.19 0.229 0.987 0.013
+  [com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0] 381.51 0.118 0.321 0.622
+  [io.gh.reisxd.tizentube.cobalt/dev.cobalt.app.MainActivity#0] 51.21 0.216 0.605 0.395
+  [com.cxinventor.file.explorer/com.alphainventor.filemanager.activity.MainActivity#0] 27.75 0.684 0.835 0.152
+  [com.android.tv.settings/com.android.tv.settings.MainSettings#0] 15.18 0.890 0.925 0.075
+  [com.spocky.projengmenu/com.spocky.projengmenu.ui.sidePanels.settings.SettingsActivity#0] 7.30 0.797 0.797 0.178
+  [BootAnimation#0] 4.65 0.000 1.000 0.000
+  [com.aistudio.tvdrawer.mswctc/com.example.MainActivity#0] 4.60 0.153 0.775 0.225
+  [com.movieboxpro.androidtv/com.movieboxpro.android.view.activity.MainActivity#0] 2.39 0.000 1.000 0.000
+  [com.android.systemui/com.android.systemui.usb.UsbDebuggingActivity#0] 1.32 0.646 0.646 0.354
+  [com.android.tv.settings/com.android.tv.settings.device.displaysound.DoViConfirmModeActivity#0] 1.28 0.782 0.873 0.127
+  [com.movieboxpro.androidtv/com.movieboxpro.android.view.activity.SplashActivity#0] 0.91 1.000 1.000 0.000
+  [com.cxinventor.file.explorer/com.alphainventor.filemanager.activity.MainActivity#1] 0.87 0.708 0.708 0.292
+  [ColorFade#0] 0.53 0.000 0.000 1.000
+  [PopupWindow:cc45feb#0] 0.37 1.000 1.000 0.000
+  [com.cxinventor.file.explorer/com.alphainventor.filemanager.activity.MainActivity#2] 0.30 1.000 1.000 0.000
+  [com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1] 0.25 1.000 1.000 0.000
+
+Visible layers (count = 52)
+GraphicBufferProducers: 7, max 4096
+Composition layers
+* Layer 0x2207cb6920 (com.android.systemui.ImageWallpaper#0)
+      isSecure=false geomUsesSourceCrop=true geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x05 (SCALE TRANSLATE )
+    33.0000  0.0000  -96.0000
+    0.0000  33.0000  -516.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 64 64] geomContentCrop=[0 0 64 64] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0cf20, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[2.909091 15.636363 61.090908 48.363636]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=2013 appId=10076 composition type=DEVICE (2) 
+      buffer: slot=0 buffer=0x2147c181b0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c24740 (Task=1#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0dba0, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c27d70 (Task=16956#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0f4a0, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c1c8d0 (Surface(name=Task=16955)/@0x8eb1c0f - animation-leash#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0f7c0, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c37a50 (Task=16973#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c220a0, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c2b3a0 (Task=16963#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c18460, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c33210 (Task=16976#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c18140, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c35630 (Task=16961#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c11d40, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c22320 (Task=16959#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c177e0, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c2fbe0 (Background for -SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x04 (SCALE )
+    0.5000  0.0000  0.0000
+    0.0000  0.5000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c16520, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 3840.000000 2160.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=SOLID_COLOR (3) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c1dae0 (Background for -SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0eb40, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x2207cdb130 (SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+      isSecure=false geomUsesSourceCrop=true geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 1920 1080] geomContentCrop=[0 0 3840 2160] geomCrop=[0 0 1920 1080] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c24f80, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=10093 composition type=DEVICE (2) 
+      buffer: slot=6 buffer=0x2147c18cf0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=ARBITRARY (1) hdr metadata types=2 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x2207d06880 (SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1)
+      isSecure=false geomUsesSourceCrop=true geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 1920 1080] geomContentCrop=[0 0 1920 1080] geomCrop=[0 0 1920 1080] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c20480, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=PREMULTIPLIED (2) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=10093 composition type=DEVICE (2) 
+      buffer: slot=1 buffer=0x2147c1dcd0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=false hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x2207d030e0 (com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+      isSecure=false geomUsesSourceCrop=true geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 1920 1080] geomContentCrop=[0 0 1920 1080] geomCrop=[0 0 1920 1080] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0bf80, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=PREMULTIPLIED (2) alpha=1.000000 backgroundBlurRadius=0 
+      type=1 appId=10093 composition type=DEVICE (2) 
+      buffer: slot=3 buffer=0x2147c1be70 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=false hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c39e70 (Surface(name=677e4e7 InputMethod)/@0xaada332 - animation-leash#1)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x01 (TRANSLATE )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  1080.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c13000, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 -1080.000000 1920.000000 0.000000]       shadowRadius=0.000000 
+      blend=NONE (1) alpha=1.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=true hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x21f7c2d7c0 (Surface(name=Task=16981)/@0x93f801b - animation-leash#0)
+      isSecure=false geomUsesSourceCrop=false geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 -1 -1] geomContentCrop=[0 0 -1 -1] geomCrop=[0 0 -1 -1] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0f180, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=PREMULTIPLIED (2) alpha=0.000000 backgroundBlurRadius=0 
+      type=0 appId=0 composition type=INVALID (0) 
+      buffer: slot=-1 buffer=0x0 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=false hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+* Layer 0x2207cd9560 (#0)
+      isSecure=false geomUsesSourceCrop=true geomBufferUsesDisplayInverseTransform=false geomLayerTransform 0x00000000 (ROT_0 ) 0x00 (IDENTITY )
+    1.0000  0.0000  0.0000
+    0.0000  1.0000  0.0000
+    0.0000  0.0000  1.0000
+
+      geomBufferSize=[0 0 1920 1080] geomContentCrop=[0 0 1920 1080] geomCrop=[0 0 1920 1080] geomBufferTransform=0 
+        Region transparentRegionHint (this=0x2187c0ee60, count=1)
+    [  0,   0,   0,   0]
+      geomLayerBounds=[0.000000 0.000000 1920.000000 1080.000000]       shadowRadius=0.000000 
+      blend=PREMULTIPLIED (2) alpha=1.000000 backgroundBlurRadius=0 
+      type=2038 appId=10086 composition type=DEVICE (2) 
+      buffer: slot=0 buffer=0x2147c1cf50 
+      sideband stream=0x0 
+      color=[0.000000 0.000000 0.000000] 
+      isOpaque=false hasProtectedContent=false isColorspaceAgnostic=false dataspace=UNKNOWN (0) hdr metadata types=0 colorTransform=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]
+Displays (1 entries)
++ DisplayDevice{0, internal, primary, "Internal display"}
+   powerMode=On (2), activeConfig=20,    Composition Display State: ["Internal display"]
+   isVirtual=false hwcId=0 
+   isEnabled=true isSecure=true usesClientComposition=false usesDeviceComposition=true flipClientTarget=false reusedClientComposition=false layerStack=0 layerStackInternal=true 
+   transform 0x00000000 (ROT_0 ) 0x04 (SCALE )
+    2.0000  0.0000  0.0000
+    0.0000  2.0000  0.0000
+    0.0000  0.0000  1.0000
+
+   bounds=[0 0 3840 2160] frame=[0 0 3840 2160] viewport=[0 0 1920 1080] sourceClip=[0 0 1920 1080] destinationClip=[0 0 3840 2160] needsFiltering=true 
+   colorMode=SRGB (7) renderIntent=COLORIMETRIC (0) dataspace=V0_SRGB (142671872) colorTransformMatrix=[[1.000,0.000,0.000,0.000][0.000,1.000,0.000,0.000][0.000,0.000,1.000,0.000][0.000,0.000,0.000,1.000]]target dataspace=V0_SRGB (142671872) 
+   Composition Display Color State:
+   HWC Support: wideColorGamut=true hdr10plus=false hdr10=true hlg=false dv=true metadata=3 
+   Composition RenderSurface State:
+   size=[3840 2160] ANativeWindow=0x2217c1bc80 (format 1) flips=1370 
+  FramebufferSurface: dataspace: Default(0)
+   mAbandoned=0
+   - BufferQueue mMaxAcquiredBufferCount=1 mMaxDequeuedBufferCount=1
+     mDequeueBufferCannotBlock=0 mAsyncMode=0
+     mQueueBufferCanDrop=0 mLegacyBufferDrop=1
+     default-size=[3840x2160] default-format=1      transform-hint=00 frame-counter=0
+     mTransformHintInUse=00 mAutoPrerotation=0
+   FIFO(0):
+   (mConsumerName=FramebufferSurface, mConnectedApi=0, mConsumerUsageBits=6656, mId=d440000012d, producer=[-1:???], consumer=[3396:/system/bin/surfaceflinger])
+   Slots:
+     [00:0x0] state=FREE    
+     [01:0x0] state=FREE    
+
+   4 Layers
+  - Output Layer 0x21b7c33f10(SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+        Region visibleRegion (this=0x21b7c33f28, count=1)
+    [  0,   0, 1920, 1080]
+        Region visibleNonTransparentRegion (this=0x21b7c33f90, count=1)
+    [  0,   0, 1920, 1080]
+        Region coveredRegion (this=0x21b7c33ff8, count=1)
+    [  0,   0, 1920, 1080]
+        Region output visibleRegion (this=0x21b7c34060, count=1)
+    [  0,   0, 3840, 2160]
+        Region shadowRegion (this=0x21b7c340c8, count=1)
+    [  0,   0,   0,   0]
+      forceClientComposition=false clearClientTarget=false displayFrame=[0 0 3840 2160] sourceCrop=[0.000000 0.000000 3840.000000 2160.000000] bufferTransform=0 (0) dataspace=ARBITRARY (1) z-index=0 
+      hwc: layer=0x0830601d9570 composition=DEVICE (2) 
+  - Output Layer 0x21b7c73650(SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1)
+        Region visibleRegion (this=0x21b7c73668, count=1)
+    [  0,   0, 1920, 1080]
+        Region visibleNonTransparentRegion (this=0x21b7c736d0, count=1)
+    [  0,   0, 1920, 1080]
+        Region coveredRegion (this=0x21b7c73738, count=1)
+    [  0,   0, 1920, 1080]
+        Region output visibleRegion (this=0x21b7c737a0, count=1)
+    [  0,   0, 3840, 2160]
+        Region shadowRegion (this=0x21b7c73808, count=1)
+    [  0,   0,   0,   0]
+      forceClientComposition=false clearClientTarget=false displayFrame=[0 0 3840 2160] sourceCrop=[0.000000 0.000000 1920.000000 1080.000000] bufferTransform=0 (0) dataspace=UNKNOWN (0) z-index=1 
+      hwc: layer=0x0830601da9b0 composition=DEVICE (2) 
+  - Output Layer 0x21b7c7c9b0(com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+        Region visibleRegion (this=0x21b7c7c9c8, count=1)
+    [  0,   0, 1920, 1080]
+        Region visibleNonTransparentRegion (this=0x21b7c7ca30, count=1)
+    [  0,   0, 1920, 1080]
+        Region coveredRegion (this=0x21b7c7ca98, count=1)
+    [  0,   0, 1920, 1080]
+        Region output visibleRegion (this=0x21b7c7cb00, count=1)
+    [  0,   0, 3840, 2160]
+        Region shadowRegion (this=0x21b7c7cb68, count=1)
+    [  0,   0,   0,   0]
+      forceClientComposition=false clearClientTarget=false displayFrame=[0 0 3840 2160] sourceCrop=[0.000000 0.000000 1920.000000 1080.000000] bufferTransform=0 (0) dataspace=UNKNOWN (0) z-index=2 
+      hwc: layer=0x0830601e1a30 composition=DEVICE (2) 
+  - Output Layer 0x21b7c68230(#0)
+        Region visibleRegion (this=0x21b7c68248, count=1)
+    [  0,   0, 1920, 1080]
+        Region visibleNonTransparentRegion (this=0x21b7c682b0, count=1)
+    [  0,   0, 1920, 1080]
+        Region coveredRegion (this=0x21b7c68318, count=1)
+    [  0,   0,   0,   0]
+        Region output visibleRegion (this=0x21b7c68380, count=1)
+    [  0,   0, 3840, 2160]
+        Region shadowRegion (this=0x21b7c683e8, count=1)
+    [  0,   0,   0,   0]
+      forceClientComposition=false clearClientTarget=false displayFrame=[0 0 3840 2160] sourceCrop=[0.000000 0.000000 1920.000000 1080.000000] bufferTransform=0 (0) dataspace=UNKNOWN (0) z-index=3 
+      hwc: layer=0x0830601dc4b0 composition=DEVICE (2) 
+
+SurfaceFlinger global state:
+EGL implementation : 1.5
+EGL_ANDROID_blob_cache EGL_ANDROID_image_native_buffer EGL_ANDROID_native_fence_sync EGL_ANDROID_recordable EGL_EXT_buffer_age EGL_EXT_client_sync EGL_EXT_create_context_robustness EGL_EXT_gl_colorspace_bt2020_linear EGL_EXT_gl_colorspace_bt2020_pq EGL_EXT_gl_colorspace_scrgb_linear EGL_EXT_gl_colorspace_scrgb EGL_EXT_gl_colorspace_display_p3_linear EGL_EXT_gl_colorspace_display_p3 EGL_EXT_image_dma_buf_import EGL_EXT_image_dma_buf_import_modifiers EGL_MESA_image_dma_buf_export EGL_EXT_image_flush_external EGL_EXT_pixel_format_float EGL_EXT_protected_content EGL_EXT_stream_acquire_mode EGL_EXT_surface_SMPTE2086_metadata EGL_EXT_sync_reuse EGL_IMG_context_priority EGL_KHR_config_attribs EGL_KHR_create_context_no_error EGL_KHR_context_flush_control EGL_KHR_create_context EGL_KHR_fence_sync EGL_KHR_get_all_proc_addresses EGL_KHR_partial_update EGL_KHR_swap_buffers_with_damage EGL_KHR_no_config_context EGL_KHR_gl_colorspace EGL_KHR_gl_renderbuffer_image EGL_KHR_gl_texture_2D_image EGL_KHR_gl_texture_3D_image EGL_KHR_gl_texture_cubemap_image EGL_KHR_image EGL_KHR_image_base EGL_KHR_mutable_render_buffer EGL_KHR_reusable_sync EGL_KHR_stream EGL_KHR_stream_attrib EGL_KHR_stream_consumer_gltexture EGL_KHR_stream_cross_process_fd EGL_KHR_stream_fifo EGL_KHR_stream_producer_eglsurface EGL_KHR_surfaceless_context EGL_KHR_wait_sync EGL_NV_cuda_event EGL_NV_nvrm_fence_sync EGL_NV_post_sub_buffer EGL_NV_quadruple_buffer EGL_NV_set_context_extraction_callback EGL_NV_stream_consumer_eglimage EGL_NV_stream_cross_display EGL_NV_stream_cross_object EGL_NV_stream_cross_process EGL_NV_stream_cross_system EGL_NV_stream_metadata EGL_NV_stream_remote EGL_NV_stream_reset EGL_NV_stream_socket EGL_NV_stream_socket_inet EGL_NV_stream_socket_unix EGL_NV_stream_sync EGL_NV_stream_fifo_next EGL_NV_stream_fifo_synchronous EGL_NV_stream_consumer_gltexture_yuv EGL_NV_stream_attrib EGL_NV_stream_origin EGL_NV_system_time EGL_NV_triple_buffer EGL_NVX_image_flush_external_targets
+GLES: NVIDIA Corporation, NVIDIA Tegra, OpenGL ES 3.2 NVIDIA 495.00
+GL_EXT_debug_marker GL_EXT_base_instance GL_EXT_blend_func_extended GL_EXT_blend_minmax GL_EXT_buffer_storage GL_EXT_clear_texture GL_EXT_clip_control GL_EXT_clip_cull_distance GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_conservative_depth GL_EXT_copy_image GL_EXT_depth_clamp GL_EXT_debug_label GL_EXT_discard_framebuffer GL_EXT_disjoint_timer_query GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_EGL_image_array GL_EXT_EGL_image_storage GL_EXT_EGL_image_external_wrap_modes GL_EXT_external_buffer GL_EXT_float_blend GL_EXT_frag_depth GL_EXT_geometry_point_size GL_EXT_geometry_shader GL_EXT_gpu_shader5 GL_EXT_map_buffer_range GL_EXT_multi_draw_indirect GL_EXT_multisample_compatibility GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2 GL_EXT_multiview_texture_multisample GL_EXT_multiview_timer_query GL_EXT_occlusion_query_boolean GL_EXT_polygon_offset_clamp GL_EXT_post_depth_coverage GL_EXT_primitive_bounding_box GL_EXT_protected_textures GL_EXT_raster_multisample GL_EXT_render_snorm GL_EXT_robustness GL_EXT_separate_shader_objects GL_EXT_shader_group_vote GL_EXT_shader_implicit_conversions GL_EXT_shader_integer_mix GL_EXT_shader_io_blocks GL_EXT_shader_non_constant_global_initializers GL_EXT_shader_texture_lod GL_EXT_shadow_samplers GL_EXT_sparse_texture GL_EXT_sparse_texture2 GL_EXT_sRGB GL_EXT_sRGB_write_control GL_EXT_tessellation_point_size GL_EXT_tessellation_shader GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_compression_bptc GL_EXT_texture_compression_dxt1 GL_EXT_texture_compression_rgtc GL_EXT_texture_compression_s3tc GL_EXT_texture_cube_map_array GL_EXT_texture_filter_anisotropic GL_EXT_texture_filter_minmax GL_EXT_texture_format_BGRA8888 GL_EXT_texture_mirror_clamp_to_edge GL_EXT_texture_norm16 GL_EXT_texture_query_lod GL_EXT_texture_rg GL_EXT_texture_shadow_lod GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_decode GL_EXT_texture_storage GL_EXT_texture_view GL_EXT_draw_transform_feedback GL_EXT_unpack_subimage GL_EXT_window_rectangles GL_KHR_context_flush_control GL_KHR_debug GL_EXT_memory_object GL_EXT_memory_object_fd GL_NV_memory_object_sparse GL_KHR_parallel_shader_compile GL_KHR_no_error GL_KHR_robust_buffer_access_behavior GL_KHR_robustness GL_EXT_semaphore GL_EXT_semaphore_fd GL_KHR_shader_subgroup GL_KHR_texture_compression_astc_ldr GL_KHR_texture_compression_astc_sliced_3d GL_NV_bgr GL_NV_bindless_texture GL_NV_blend_equation_advanced GL_NV_blend_equation_advanced_coherent GL_NV_blend_minmax_factor GL_NV_conditional_render GL_NV_conservative_raster GL_NV_copy_buffer GL_NV_copy_image GL_NV_draw_buffers GL_NV_draw_instanced GL_NV_draw_texture GL_NV_draw_vulkan_image GL_NV_EGL_stream_consumer_external GL_NV_explicit_attrib_location GL_NV_fbo_color_attachments GL_NV_fill_rectangle GL_NV_fragment_coverage_to_color GL_NV_fragment_shader_interlock GL_NV_framebuffer_blit GL_NV_framebuffer_mixed_samples GL_NV_framebuffer_multisample GL_NV_generate_mipmap_sRGB GL_NV_geometry_shader_passthrough GL_NV_instanced_arrays GL_NV_internalformat_sample_query GL_NV_gpu_shader5 GL_NV_image_formats GL_NV_memory_attachment GL_NV_occlusion_query_samples GL_NV_non_square_matrices GL_NV_pack_subimage GL_NV_packed_float GL_NV_packed_float_linear GL_NV_path_rendering GL_NV_path_rendering_shared_edge GL_NV_pixel_buffer_object GL_NV_polygon_mode GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_NV_sample_locations GL_NV_sample_mask_override_coverage GL_NV_shader_atomic_fp16_vector GL_NV_shader_noperspective_interpolation GL_NV_shader_subgroup_partitioned GL_NV_shadow_samplers_array GL_NV_shadow_samplers_cube GL_NV_sRGB_formats GL_NV_texture_array GL_NV_texture_barrier GL_NV_texture_border_clamp GL_NV_texture_compression_latc GL_NV_texture_compression_s3tc GL_NV_texture_compression_s3tc_update GL_NV_timer_query GL_NV_viewport_array GL_NV_viewport_array2 GL_NV_viewport_swizzle GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_OES_compressed_ETC1_RGB8_texture GL_EXT_compressed_ETC1_RGB8_sub_texture GL_OES_depth24 GL_OES_depth32 GL_OES_depth_texture GL_OES_depth_texture_cube_map GL_OES_copy_image GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_texture_border_clamp GL_OES_tessellation_point_size GL_OES_tessellation_shader GL_OES_texture_buffer GL_OES_geometry_point_size GL_OES_geometry_shader GL_OES_gpu_shader5 GL_OES_shader_io_blocks GL_OES_texture_view GL_OES_primitive_bounding_box GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_EGL_image_external_essl3 GL_OES_EGL_sync GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_get_program_binary GL_OES_mapbuffer GL_OES_packed_depth_stencil GL_OES_rgb8_rgba8 GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_image_atomic GL_OES_shader_multisample_interpolation GL_OES_standard_derivatives GL_OES_surfaceless_context GL_OES_texture_cube_map_array GL_OES_texture_npot GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_vertex_array_object GL_OES_vertex_half_float GL_OES_viewport_array GL_OVR_multiview GL_OVR_multiview2 GL_OVR_multiview_multisampled_render_to_texture GL_ANDROID_extension_pack_es31a 
+RenderEngine supports protected context: 0
+RenderEngine is in protected context: 0
+RenderEngine program cache size for unprotected context: 66
+RenderEngine program cache size for protected context: 0
+RenderEngine last dataspace conversion: (Default) to (BT709 sRGB Full range)
+RenderEngine image cache size: 20
+Dumping buffer ids...
+0xd4400003bc0
+0xd4400003bca
+0xd4400003bc6
+0xd4400003bc8
+0xd4400003bc9
+0xd4400003bc5
+0xd4400003bc1
+0xd4400003bc2
+0xd4400003bbf
+0xd4400003bbb
+0xd4400003bc3
+0xd4400003ad8
+0xd4400003ae3
+0xd4400003aed
+0xd4400003bc4
+0xd4400003ad9
+0xd4400003bc7
+0xd44000035e7
+0xd4400003bbc
+0xd4400000040
+RenderEngine framebuffer image cache size: 0
+Dumping buffer ids...
+  Region undefinedRegion (this=0x2187c02780, count=1)
+    [  0,   0,   0,   0]
+  orientation=ROTATION_0, isPoweredOn=1
+  transaction-flags         : 00000000
+  gpu_to_cpu_unsupported    : 0
+  refresh-rate              : 59.940061 fps
+  x-dpi                     : 213.000000
+  y-dpi                     : 213.000000
+  transaction time: 0.000000 us
+Tracing state: disabled
+  number of entries: 0 (0.00MB / 0.00MB)
+
+Display 0 HWC layers:
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ Layer name
+           Z |  Window Type |  Comp Type |  Transform |   Disp Frame (LTRB) |          Source Crop (LTRB) |     Frame Rate (Explicit) [Focused]
+-----------------------------------------------------------------------------------------------------------------------------------------------
+ SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+  rel     -2 |            0 |     DEVICE |          0 |    0    0 3840 2160 |    0.0    0.0 3840.0 2160.0 |                              [*]
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1
+  rel     -1 |            0 |     DEVICE |          0 |    0    0 3840 2160 |    0.0    0.0 1920.0 1080.0 |                              [*]
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+  rel      0 |            1 |     DEVICE |          0 |    0    0 3840 2160 |    0.0    0.0 1920.0 1080.0 |                              [*]
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ #0
+  rel      0 |         2038 |     DEVICE |          0 |    0    0 3840 2160 |    0.0    0.0 1920.0 1080.0 |                              [ ]
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+h/w composer state:
+  h/w composer enabled
+  Nvidia HWC 2.0:
+    Display 0 (PRIMARY):
+	Resolution: 3840 x 2160 @ 59.940
+	Colorspace: Rec.2020, 12-bit YUV422 (sw, 0x40000)
+		[Dynamically switching Rec.709 on]
+	Blank: false
+	Protected: false
+	VRRActive: false
+	Gamma correction: enabled
+	Compositor: draw_arrays
+	Composition: 4 layers in a scratch buffer
+		layer 0 src (0.0,0.0,3840.0,2160.0), dst (0,0,3840,2160)
+			buffer 0x3080333cd0, compbits 0x0, format 0x10b
+		layer 1 src (0.0,0.0,1920.0,1080.0), dst (0,0,3840,2160)
+			buffer 0x30802e2890, compbits 0x7, format 0x1
+		layer 2 src (0.0,0.0,1920.0,1080.0), dst (0,0,3840,2160)
+			buffer 0x308034bc10, compbits 0x7, format 0x1
+		layer 3 src (0.0,0.0,1920.0,1080.0), dst (0,0,3840,2160)
+			buffer 0x3080348790, compbits 0x7, format 0x1
+	Window 0 (phys 0 caps 1f5): unused
+	Window 1 (phys 2 caps 1d5): unused
+	Window 2 (phys 3 caps 0): unused
+	Window 3 (phys 1 caps 469 blend 0x100 xform 0x0 z=3): scratch containing 4 layers
+		src (0.0,0.0,3840.0,2160.0), dst (0.0,0.0,3840.0,2160.0)
+		buffer 0x3080348090, compbits 0x0
+	Cursor (max 256): unused
+      Scratch pool (6 total):
+	buffer 1 (2 handles, 0x3080348090, 0x308034ae10, 0x0, ): locked, size=(1920, 2160), format = custom, layout = Blocklinear
+    Display 1 (EXTERNAL):
+	disconnected or powered off
+    Display 2 (VIRTUAL):
+	disabled
+    Composite policy: composite-yuv
+    Idle machine: detection enabled, idle false
+  Nvidia Display Service:
+    Display out type: hdmi
+    Current display[0] mode:
+      [154] - 3840 x 2160 @ 59.940 Hz (YUV422/12/Rec.2020/hdr/DV)
+    Display manufacturer id: GSM,     monitor name: LG TV SSCR2,     product code: 0x81cd
+    Raw edid:
+00 ff ff ff ff ff ff 00 1e 6d cd 81 01 01 01 01 
+01 21 01 03 80 a0 5a 78 0a ee 91 a3 54 4c 99 26 
+0f 50 54 a1 08 00 31 40 45 40 61 40 71 40 81 80 
+d1 c0 01 01 01 01 08 e8 00 30 f2 70 5a 80 b0 58 
+8a 00 40 84 63 00 00 1e 6f c2 00 a0 a0 a0 55 50 
+30 20 35 00 40 84 63 00 00 1e 00 00 00 fd 00 18 
+78 1e ff 77 00 0a 20 20 20 20 20 20 00 00 00 fc 
+00 4c 47 20 54 56 20 53 53 43 52 32 0a 20 01 9d 
+02 03 6c f1 5d 61 60 76 75 66 65 db da 10 1f 04 
+13 05 14 03 02 12 20 21 22 15 5d 5e 5f 62 63 64 
+3f 40 32 09 57 07 15 04 50 57 02 00 3d 1e c0 5f 
+7e 07 67 04 00 6e 03 0c 00 10 00 b8 44 2c 00 80 
+01 02 03 04 6d d8 5d c4 01 78 80 6b 02 28 78 c3 
+33 05 e2 00 cf e3 05 c0 00 e3 06 0d 01 e2 0f ff 
+eb 01 46 d0 00 48 22 7e 86 60 5e 96 00 00 00 00 
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 f6 
+    HDCP succeeded
+      Current hdcp mode: 4
+    User store mode index: 154
+    List available display[0] modes:
+      [  0] - 3840 x 2160 @ 60.000 Hz (RGB/8/Rec.709)
+      [  1] - 3840 x 2160 @ 60.000 Hz (YUV444/8/Rec.709)
+      [  2] - 3840 x 2160 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [  3] - 3840 x 2160 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [  4] - 2560 x 1440 @ 120.000 Hz (RGB/8/Rec.709)
+      [  5] - 2560 x 1440 @ 120.000 Hz (YUV444/8/Rec.709)
+      [  6] - 2560 x 1440 @ 120.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [  7] - 2560 x 1440 @ 120.000 Hz (YUV422/12/Rec.709/DV)
+      [  8] -  720 x  400 @ 70.000 Hz (RGB/8/Rec.709)
+      [  9] -  720 x  400 @ 70.000 Hz (YUV444/8/Rec.709)
+      [ 10] -  720 x  400 @ 70.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 11] -  720 x  400 @ 70.000 Hz (YUV422/12/Rec.709/DV)
+      [ 12] -  640 x  480 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 13] -  640 x  480 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 14] -  640 x  480 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 15] -  640 x  480 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 16] -  800 x  600 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 17] -  800 x  600 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 18] -  800 x  600 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 19] -  800 x  600 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 20] - 1024 x  768 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 21] - 1024 x  768 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 22] - 1024 x  768 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 23] - 1024 x  768 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 24] - 1152 x  864 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 25] - 1152 x  864 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 26] - 1152 x  864 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 27] - 1152 x  864 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 28] - 1280 x 1024 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 29] - 1280 x 1024 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 30] - 1280 x 1024 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 31] - 1280 x 1024 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 32] - 1920 x 1080 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 33] - 1920 x 1080 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 34] - 1920 x 1080 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 35] - 1920 x 1080 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 40] - 3840 x 2160 @ 60.000 Hz (YUV420/8/Rec.709)
+      [ 41] - 3840 x 2160 @ 60.000 Hz (YUV420/10/Rec.2020/hdr)
+      [ 42] - 3840 x 2160 @ 60.000 Hz (YUV420/10/Rec.709)
+      [ 43] - 3840 x 2160 @ 50.000 Hz (RGB/8/Rec.709)
+      [ 44] - 3840 x 2160 @ 50.000 Hz (YUV444/8/Rec.709)
+      [ 45] - 3840 x 2160 @ 50.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 46] - 3840 x 2160 @ 50.000 Hz (YUV422/12/Rec.709/DV)
+      [ 47] - 3840 x 2160 @ 50.000 Hz (YUV420/8/Rec.709)
+      [ 48] - 3840 x 2160 @ 50.000 Hz (YUV420/10/Rec.2020/hdr)
+      [ 49] - 3840 x 2160 @ 50.000 Hz (YUV420/10/Rec.709)
+      [ 50] - 4096 x 2160 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 51] - 4096 x 2160 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 52] - 4096 x 2160 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 53] - 4096 x 2160 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 54] - 4096 x 2160 @ 60.000 Hz (YUV420/8/Rec.709)
+      [ 55] - 4096 x 2160 @ 50.000 Hz (RGB/8/Rec.709)
+      [ 56] - 4096 x 2160 @ 50.000 Hz (YUV444/8/Rec.709)
+      [ 57] - 4096 x 2160 @ 50.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 58] - 4096 x 2160 @ 50.000 Hz (YUV422/12/Rec.709/DV)
+      [ 59] - 4096 x 2160 @ 50.000 Hz (YUV420/8/Rec.709)
+      [ 60] - 2560 x 1080 @ 100.000 Hz (RGB/8/Rec.709)
+      [ 61] - 2560 x 1080 @ 100.000 Hz (YUV444/8/Rec.709)
+      [ 62] - 2560 x 1080 @ 100.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 63] - 2560 x 1080 @ 100.000 Hz (YUV422/12/Rec.709/DV)
+      [ 64] - 2560 x 1080 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 65] - 2560 x 1080 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 66] - 2560 x 1080 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 67] - 2560 x 1080 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 68] - 1920 x 1080 @ 50.000 Hz (RGB/8/Rec.709)
+      [ 69] - 1920 x 1080 @ 50.000 Hz (YUV444/8/Rec.709)
+      [ 70] - 1920 x 1080 @ 50.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 71] - 1920 x 1080 @ 50.000 Hz (YUV422/12/Rec.709/DV)
+      [ 72] - 1280 x  720 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 73] - 1280 x  720 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 74] - 1280 x  720 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 75] - 1280 x  720 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 76] - 1280 x  720 @ 50.000 Hz (RGB/8/Rec.709)
+      [ 77] - 1280 x  720 @ 50.000 Hz (YUV444/8/Rec.709)
+      [ 78] - 1280 x  720 @ 50.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 79] - 1280 x  720 @ 50.000 Hz (YUV422/12/Rec.709/DV)
+      [ 80] -  720 x  480 @ 60.000 Hz (RGB/8/Rec.709)
+      [ 81] -  720 x  480 @ 60.000 Hz (YUV444/8/Rec.709)
+      [ 82] -  720 x  480 @ 60.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 83] -  720 x  480 @ 60.000 Hz (YUV422/12/Rec.709/DV)
+      [ 84] -  720 x  576 @ 50.000 Hz (RGB/8/Rec.709)
+      [ 85] -  720 x  576 @ 50.000 Hz (YUV444/8/Rec.709)
+      [ 86] -  720 x  576 @ 50.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 87] -  720 x  576 @ 50.000 Hz (YUV422/12/Rec.709/DV)
+      [ 88] - 1920 x 1080 @ 24.000 Hz (RGB/8/Rec.709)
+      [ 89] - 1920 x 1080 @ 24.000 Hz (YUV444/8/Rec.709)
+      [ 90] - 1920 x 1080 @ 24.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 91] - 1920 x 1080 @ 24.000 Hz (YUV422/12/Rec.709/DV)
+      [ 92] - 1920 x 1080 @ 25.000 Hz (RGB/8/Rec.709)
+      [ 93] - 1920 x 1080 @ 25.000 Hz (YUV444/8/Rec.709)
+      [ 94] - 1920 x 1080 @ 25.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 95] - 1920 x 1080 @ 25.000 Hz (YUV422/12/Rec.709/DV)
+      [ 96] - 1920 x 1080 @ 30.000 Hz (RGB/8/Rec.709)
+      [ 97] - 1920 x 1080 @ 30.000 Hz (YUV444/8/Rec.709)
+      [ 98] - 1920 x 1080 @ 30.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [ 99] - 1920 x 1080 @ 30.000 Hz (YUV422/12/Rec.709/DV)
+      [100] - 3840 x 2160 @ 24.000 Hz (RGB/8/Rec.709)
+      [101] - 3840 x 2160 @ 24.000 Hz (YUV444/8/Rec.709)
+      [102] - 3840 x 2160 @ 24.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [103] - 3840 x 2160 @ 24.000 Hz (YUV422/12/Rec.709/DV)
+      [104] - 3840 x 2160 @ 25.000 Hz (RGB/8/Rec.709)
+      [105] - 3840 x 2160 @ 25.000 Hz (YUV444/8/Rec.709)
+      [106] - 3840 x 2160 @ 25.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [107] - 3840 x 2160 @ 25.000 Hz (YUV422/12/Rec.709/DV)
+      [108] - 3840 x 2160 @ 30.000 Hz (RGB/8/Rec.709)
+      [109] - 3840 x 2160 @ 30.000 Hz (YUV444/8/Rec.709)
+      [110] - 3840 x 2160 @ 30.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [111] - 3840 x 2160 @ 30.000 Hz (YUV422/12/Rec.709/DV)
+      [112] - 4096 x 2160 @ 24.000 Hz (RGB/8/Rec.709)
+      [113] - 4096 x 2160 @ 24.000 Hz (YUV444/8/Rec.709)
+      [114] - 4096 x 2160 @ 24.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [115] - 4096 x 2160 @ 24.000 Hz (YUV422/12/Rec.709/DV)
+      [116] - 4096 x 2160 @ 25.000 Hz (RGB/8/Rec.709)
+      [117] - 4096 x 2160 @ 25.000 Hz (YUV444/8/Rec.709)
+      [118] - 4096 x 2160 @ 25.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [119] - 4096 x 2160 @ 25.000 Hz (YUV422/12/Rec.709/DV)
+      [120] - 4096 x 2160 @ 30.000 Hz (RGB/8/Rec.709)
+      [121] - 4096 x 2160 @ 30.000 Hz (YUV444/8/Rec.709)
+      [122] - 4096 x 2160 @ 30.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [123] - 4096 x 2160 @ 30.000 Hz (YUV422/12/Rec.709/DV)
+      [124] - 1920 x 1080 @ 120.000 Hz (RGB/8/Rec.709)
+      [125] - 1920 x 1080 @ 120.000 Hz (YUV444/8/Rec.709)
+      [126] - 1920 x 1080 @ 120.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [127] - 1920 x 1080 @ 120.000 Hz (YUV422/12/Rec.709/DV)
+      [128] - 1920 x 1080 @ 100.000 Hz (RGB/8/Rec.709)
+      [129] - 1920 x 1080 @ 100.000 Hz (YUV444/8/Rec.709)
+      [130] - 1920 x 1080 @ 100.000 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [131] - 1920 x 1080 @ 100.000 Hz (YUV422/12/Rec.709/DV)
+      [148] - 1920 x 1080 @ 59.940 Hz (RGB/8/Rec.709)
+      [149] - 1920 x 1080 @ 59.940 Hz (YUV444/8/Rec.709)
+      [150] - 1920 x 1080 @ 59.940 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [151] - 1920 x 1080 @ 59.940 Hz (YUV422/12/Rec.709/DV)
+      [152] - 3840 x 2160 @ 59.940 Hz (RGB/8/Rec.709)
+      [153] - 3840 x 2160 @ 59.940 Hz (YUV444/8/Rec.709)
+      [154] - 3840 x 2160 @ 59.940 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [155] - 3840 x 2160 @ 59.940 Hz (YUV422/12/Rec.709/DV)
+      [156] - 3840 x 2160 @ 59.940 Hz (YUV420/8/Rec.709)
+      [157] - 3840 x 2160 @ 59.940 Hz (YUV420/10/Rec.2020/hdr)
+      [158] - 3840 x 2160 @ 59.940 Hz (YUV420/10/Rec.709)
+      [159] - 4096 x 2160 @ 59.940 Hz (RGB/8/Rec.709)
+      [160] - 4096 x 2160 @ 59.940 Hz (YUV444/8/Rec.709)
+      [161] - 4096 x 2160 @ 59.940 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [162] - 4096 x 2160 @ 59.940 Hz (YUV422/12/Rec.709/DV)
+      [163] - 4096 x 2160 @ 59.940 Hz (YUV420/8/Rec.709)
+      [164] - 2560 x 1080 @ 59.940 Hz (RGB/8/Rec.709)
+      [165] - 2560 x 1080 @ 59.940 Hz (YUV444/8/Rec.709)
+      [166] - 2560 x 1080 @ 59.940 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [167] - 2560 x 1080 @ 59.940 Hz (YUV422/12/Rec.709/DV)
+      [168] - 1280 x  720 @ 59.940 Hz (RGB/8/Rec.709)
+      [169] - 1280 x  720 @ 59.940 Hz (YUV444/8/Rec.709)
+      [170] - 1280 x  720 @ 59.940 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [171] - 1280 x  720 @ 59.940 Hz (YUV422/12/Rec.709/DV)
+      [172] - 1920 x 1080 @ 23.976 Hz (RGB/8/Rec.709)
+      [173] - 1920 x 1080 @ 23.976 Hz (YUV444/8/Rec.709)
+      [174] - 1920 x 1080 @ 23.976 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [175] - 1920 x 1080 @ 23.976 Hz (YUV422/12/Rec.709/DV)
+      [176] - 1920 x 1080 @ 29.970 Hz (RGB/8/Rec.709)
+      [177] - 1920 x 1080 @ 29.970 Hz (YUV444/8/Rec.709)
+      [178] - 1920 x 1080 @ 29.970 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [179] - 1920 x 1080 @ 29.970 Hz (YUV422/12/Rec.709/DV)
+      [180] - 3840 x 2160 @ 23.976 Hz (RGB/8/Rec.709)
+      [181] - 3840 x 2160 @ 23.976 Hz (YUV444/8/Rec.709)
+      [182] - 3840 x 2160 @ 23.976 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [183] - 3840 x 2160 @ 23.976 Hz (YUV422/12/Rec.709/DV)
+      [184] - 3840 x 2160 @ 29.970 Hz (RGB/8/Rec.709)
+      [185] - 3840 x 2160 @ 29.970 Hz (YUV444/8/Rec.709)
+      [186] - 3840 x 2160 @ 29.970 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [187] - 3840 x 2160 @ 29.970 Hz (YUV422/12/Rec.709/DV)
+      [188] - 4096 x 2160 @ 23.976 Hz (RGB/8/Rec.709)
+      [189] - 4096 x 2160 @ 23.976 Hz (YUV444/8/Rec.709)
+      [190] - 4096 x 2160 @ 23.976 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [191] - 4096 x 2160 @ 23.976 Hz (YUV422/12/Rec.709/DV)
+      [192] - 4096 x 2160 @ 29.970 Hz (RGB/8/Rec.709)
+      [193] - 4096 x 2160 @ 29.970 Hz (YUV444/8/Rec.709)
+      [194] - 4096 x 2160 @ 29.970 Hz (YUV422/12/Rec.2020/hdr/DV)
+      [195] - 4096 x 2160 @ 29.970 Hz (YUV422/12/Rec.709/DV)
+
+GraphicBufferAllocator buffers:
+0x2167c0c110:    0.25 KiB |    1 (  64) x    1 |    1 |        1 | 0x300 | placeholder
+0x2167c0cd50: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c0dd10: 8100.00 KiB | 1920 (1920) x 1080 |    1 |        1 | 0xb00 | com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c0f750:   16.00 KiB |   64 (  64) x   64 |    1 |        2 | 0xb00 | com.android.systemui.ImageWallpaper#0
+0x2167c11510: 8100.00 KiB | 1920 (1920) x 1080 |    1 |        1 | 0xb00 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1
+0x2167c124d0: 8100.00 KiB | 1920 (1920) x 1080 |    1 |        1 | 0xb00 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1
+0x2167c12a10: 8100.00 KiB | 1920 (1920) x 1080 |    1 |        1 | 0xb00 | com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c15b10: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c16e50: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c1b450: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c1b990: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c1dad0: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c204d0: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c22450: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c23090: 8100.00 KiB | 1920 (1920) x 1080 |    1 |        1 | 0xb00 | com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c23790: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c24c90: 8100.00 KiB | 1920 (1920) x 1080 |    1 |        1 | 0xb00 | #0
+0x2167c25390: 8100.00 KiB | 1920 (1920) x 1080 |    1 |        1 | 0xb00 | com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c26890: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c41fd0: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+0x2167c450d0: unknown     | 3840 (3840) x 2160 |    1 |      10B | 0x900 | SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+Total allocated by GraphicBufferAllocator (estimate): 56716.25 KB
+Nvidia Gralloc
+	Compression: on
+	Decompression: ProducerCompbitsConversion	GPU mapping cache: on
+	Continuous property scan: off
+TimeStats miniDump:
+Number of layers currently being tracked is 0
+Number of layers in the stats pool is 0
+
++ ContainerLayer (Root#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000002, tr=[0.00, 0.00][0.00, 0.00]
+      parent=none
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (mWindowContainers#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Root#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (DisplayArea.Root#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=mWindowContainers#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (Leaf:0:1#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DisplayArea.Root#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (WallpaperWindowToken{24c86bb token=android.os.Binder@b79774a}#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Leaf:0:1#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (10646fa com.android.systemui.ImageWallpaper#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=WallpaperWindowToken{24c86bb token=android.os.Binder@b79774a}#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ BufferQueueLayer (com.android.systemui.ImageWallpaper#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(-96,-516), size=(  64,  64), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=RGBx_8888, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000003, tr=[33.00, 0.00][0.00, 33.00]
+      parent=10646fa com.android.systemui.ImageWallpaper#0
+      zOrderRelativeOf=none
+      activeBuffer=[  64x  64:  64,RGBx_8888], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={windowType:2013, ownerUID:10076}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (Leaf:2:2#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        1, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DisplayArea.Root#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (DefaultTaskDisplayArea#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        2, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DisplayArea.Root#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Task=1#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:1}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Task=16956#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=1#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16956}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ActivityRecord{47d57e6 u0 com.spocky.projengmenu/.ui.home.MainActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000001, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=16956#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (65760ad com.spocky.projengmenu/com.spocky.projengmenu.ui.home.MainActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=ActivityRecord{47d57e6 u0 com.spocky.projengmenu/.ui.home.MainActivity#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={5:4bytes}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Surface(name=Task=16955)/@0x8eb1c0f - animation-leash#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=1#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16955}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (homeAnimationLayer#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        1, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (splitScreenDividerAnchor#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        2, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (animationLayer#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        3, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Task=16973#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        4, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16973}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ActivityRecord{96e4838 u0 com.movieboxpro.androidtv/com.movieboxpro.android.view.activity.MainActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000001, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=16973#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Task=16963#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        5, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16963}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ActivityRecord{f3e823 u0 com.aistudio.tvdrawer.mswctc/com.example.MainActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000001, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=16963#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Task=16976#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        6, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16976}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ActivityRecord{cf15afa u0 com.cxinventor.file.explorer/com.alphainventor.filemanager.activity.MainActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000001, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=16976#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ActivityRecord{45a3ac8 u0 com.cxinventor.file.explorer/com.alphainventor.filemanager.texteditor.TextEditorActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        1, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000001, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=16976#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Task=16961#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        7, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16961}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ActivityRecord{1751af8 u0 io.gh.reisxd.tizentube.cobalt/dev.cobalt.app.MainActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000001, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=16961#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (b40e8fc io.gh.reisxd.tizentube.cobalt/dev.cobalt.app.MainActivity#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=ActivityRecord{1751af8 u0 io.gh.reisxd.tizentube.cobalt/dev.cobalt.app.MainActivity#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={5:4bytes}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Task=16959#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        8, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16959}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ActivityRecord{7420ad7 u0 com.nuvio.tv/.launcher.AppIconDefault#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Task=16959#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (3b359f6 com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=ActivityRecord{7420ad7 u0 com.nuvio.tv/.launcher.AppIconDefault#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={5:4bytes}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Background for -SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=-2147483648, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000002, tr=[0.50, 0.00][0.00, 0.50]
+      parent=SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      zOrderRelativeOf=com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Background for -SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=-2147483648, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000003, tr=[0.00, 0.00][0.00, 0.00]
+      parent=SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1
+      zOrderRelativeOf=com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ BufferQueueLayer (SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=1)
+    [  0,   0, 1920, 1080]
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=       -2, pos=(0,0), size=(1920,1080), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=ARBITRARY Linear unspecified range, defaultPixelFormat=Unknown 0x00010b, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000002, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Bounds for - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      zOrderRelativeOf=com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      activeBuffer=[3840x2160:3840,Unknown 0x00010b], tr=[0.00, 0.00][0.00, 0.00] queued-frames=2, mRefreshPending=0, metadata={ownerUID:10093}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ BufferQueueLayer (SurfaceView - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#1)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=1)
+    [  0,   0, 1920, 1080]
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=       -1, pos=(0,0), size=(1920,1080), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=0, dataspace=Default, defaultPixelFormat=RGBA_8888, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Bounds for - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      zOrderRelativeOf=com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      activeBuffer=[1920x1080:1920,RGBA_8888], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={ownerUID:10093}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ BufferQueueLayer (com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=1)
+    [  0,   0, 1920, 1080]
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(1920,1080), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=0, dataspace=Default, defaultPixelFormat=RGBA_8888, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=3b359f6 com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      zOrderRelativeOf=none
+      activeBuffer=[1920x1080:1920,RGBA_8888], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={windowType:1, ownerUID:10093}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (Bounds for - com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ImeContainer#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        1, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=ActivityRecord{7420ad7 u0 com.nuvio.tv/.launcher.AppIconDefault#0
+      zOrderRelativeOf=3b359f6 com.nuvio.tv/com.nuvio.tv.launcher.AppIconDefault#0
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (WindowToken{74a4fe1 android.os.Binder@bb5b548}#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=ImeContainer#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Surface(name=677e4e7 InputMethod)/@0xaada332 - animation-leash#1)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,1080), size=(   0,   0), crop=[  0,   0,   0,   0], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=1, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,1.000), flags=0x00000001, tr=[0.00, 0.00][0.00, 0.00]
+      parent=WindowToken{74a4fe1 android.os.Binder@bb5b548}#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (677e4e7 InputMethod#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,1080), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Surface(name=677e4e7 InputMethod)/@0xaada332 - animation-leash#1
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={5:4bytes}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (boostedAnimationLayer#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        9, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ EffectLayer (Surface(name=Task=16981)/@0x93f801b - animation-leash#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        9, pos=(0,0), size=(   0,   0), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=0, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(-1.000,-1.000,-1.000,0.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DefaultTaskDisplayArea#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={taskId:16981}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (Leaf:3:14#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        3, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DisplayArea.Root#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (Leaf:17:34#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        5, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=DisplayArea.Root#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (WindowToken{eb6f0e0 android.os.Binder@ba24ee3}#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Leaf:17:34#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (ddcf60d io.github.virresh.matvt#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=WindowToken{eb6f0e0 android.os.Binder@ba24ee3}#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={5:4bytes}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ BufferQueueLayer (#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=1)
+    [  0,   0, 1920, 1080]
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        0, pos=(0,0), size=(1920,1080), crop=[  0,   0, 1920, 1080], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=0, dataspace=Default, defaultPixelFormat=RGBA_8888, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=ddcf60d io.github.virresh.matvt#0
+      zOrderRelativeOf=none
+      activeBuffer=[1920x1080:1920,RGBA_8888], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={windowType:2038, ownerUID:10086}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (WindowToken{feab4b android.os.Binder@b62141a}#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        1, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Leaf:17:34#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
++ ContainerLayer (mOverlayContainers#0)
+  Region TransparentRegion (this=0 count=0)
+  Region VisibleRegion (this=0 count=0)
+  Region SurfaceDamageRegion (this=0 count=0)
+      layerStack=   0, z=        1, pos=(0,0), size=(   0,   0), crop=[  0,   0,  -1,  -1], cornerRadius=0.000000, isProtected=0, isTrustedOverlay=0, isOpaque=0, invalidate=1, dataspace=Default, defaultPixelFormat=Unknown/None, backgroundBlurRadius=0, color=(0.000,0.000,0.000,1.000), flags=0x00000000, tr=[0.00, 0.00][0.00, 0.00]
+      parent=Root#0
+      zOrderRelativeOf=none
+      activeBuffer=[   0x   0:   0,Unknown/None], tr=[0.00, 0.00][0.00, 0.00] queued-frames=0, mRefreshPending=0, metadata={}, cornerRadiusCrop=[0.00, 0.00, 0.00, 0.00],  shadowRadius=0.000, 
+
+Offscreen Layers:
+Layer Surface(name=677e4e7 InputMethod)/@0xaada332 - animation-leash#0 (EffectLayer) pid:3739 uid:1000
+Layer Surface(name=677e4e7 InputMethod)/@0xaada332 - animation-leash#1 (EffectLayer) pid:3739 uid:1000
+Layer Surface(name=677e4e7 InputMethod)/@0xaada332 - animation-leash#1 (EffectLayer) pid:3739 uid:1000

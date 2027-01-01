@@ -206,7 +206,8 @@ fun MainTvMirrorScreen(
                                 onTouchTap = { x, y -> viewModel.sendTouchTap(x, y) },
                                 onRetryConnect = { viewModel.reconnectNow() },
                                 onStartDemo = { viewModel.startDemoMode() },
-                                onOpenGuide = { viewModel.setGuideOpen(true) }
+                                onOpenGuide = { viewModel.setGuideOpen(true) },
+                                onCycleHdrFixMode = { viewModel.cycleHdrFixMode() }
                             )
 
                             // Overlay Performance HUD

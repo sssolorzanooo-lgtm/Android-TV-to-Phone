@@ -1,10 +1,14 @@
 package com.example.stream
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.example.model.ConnectionState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -12,6 +16,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -52,9 +57,11 @@ class AdbProtocolClient(
     private val localIdCounter = AtomicInteger(1)
     private val lastVideoDataAtMs = AtomicLong(0L)
 
-    internal var readPollTimeoutMs: Int = 4_000
-    internal var videoStallTimeoutMs: Long = 10_000L
-    internal var probeTimeoutMs: Long = 4_000L
+    private val isLegacyDevice: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+
+    internal var readPollTimeoutMs: Int = if (isLegacyDevice) 2_500 else 4_000
+    internal var videoStallTimeoutMs: Long = if (isLegacyDevice) 5_000L else 10_000L
+    internal var probeTimeoutMs: Long = if (isLegacyDevice) 2_500L else 4_000L
 
     private var videoStreamLocalId = -1
     private var videoStreamRemoteId = -1
@@ -62,6 +69,15 @@ class AdbProtocolClient(
     private var controlStreamLocalId = -1
     private var controlStreamRemoteId = -1
     private var probeStreamLocalId = -1
+
+    private class PendingQuery(
+        val deferred: CompletableDeferred<String?> = CompletableDeferred(),
+        val buffer: ByteArrayOutputStream = ByteArrayOutputStream(),
+        @Volatile var remoteId: Int = -1
+    )
+
+    private val pendingQueries = ConcurrentHashMap<Int, PendingQuery>()
+    private val maxQueryBytes = 64 * 1024
 
     var tvDeviceName: String = "Android TV"
         private set
@@ -271,6 +287,8 @@ class AdbProtocolClient(
                             } else {
                                 probeSentAtMs = 0L
                             }
+                        } else {
+                            pendingQueries[msg.arg1]?.remoteId = msg.arg0
                         }
                     }
                     A_WRTE -> {
@@ -284,6 +302,14 @@ class AdbProtocolClient(
                             consecutiveZeroByteRestarts = 0
                             probeSentAtMs = 0L
                             onVideoDataReceived(msg.payload, 0, msg.payload.size)
+                        } else if (pendingQueries.containsKey(msg.arg1)) {
+                            val pending = pendingQueries[msg.arg1]
+                            if (pending != null && msg.payload.isNotEmpty()) {
+                                val remaining = maxQueryBytes - pending.buffer.size()
+                                if (remaining > 0) {
+                                    pending.buffer.write(msg.payload, 0, minOf(remaining, msg.payload.size))
+                                }
+                            }
                         } else if ((msg.arg1 == controlStreamLocalId || msg.arg1 == probeStreamLocalId) && probeSentAtMs > 0L) {
                             if (now - lastVideoDataAtMs.get() >= videoStallTimeoutMs) {
                                 restartVideoCaptureInSocket()
@@ -321,7 +347,17 @@ class AdbProtocolClient(
                                 }
                             }
                         } else {
-                            Log.d(TAG, "Command stream ${msg.arg1} completed")
+                            val completed = pendingQueries.remove(msg.arg1)
+                            if (completed != null) {
+                                val text = try {
+                                    completed.buffer.toString(Charsets.UTF_8.name())
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                completed.deferred.complete(text)
+                            } else {
+                                Log.d(TAG, "Command stream ${msg.arg1} completed")
+                            }
                         }
                     }
                 }
@@ -401,6 +437,35 @@ class AdbProtocolClient(
             Log.d(TAG, "Dispatched command stream ($cmdLocalId): $command")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to execute command: ${e.message}")
+        }
+    }
+
+    /**
+     * Runs a lightweight read-only shell command on a dedicated multiplexed stream over the
+     * existing ADB socket. Returns null on error, disconnect, or timeout without disrupting video.
+     */
+    suspend fun queryShell(command: String, timeoutMs: Long = 1_500L): String? = withContext(Dispatchers.IO) {
+        val s = socket ?: return@withContext null
+        if (s.isClosed || !isRunning.get()) return@withContext null
+        val queryLocalId = localIdCounter.getAndIncrement()
+        val pending = PendingQuery()
+        pendingQueries[queryLocalId] = pending
+        return@withContext try {
+            val payload = "shell:$command\u0000".toByteArray(Charsets.UTF_8)
+            sendMessage(A_OPEN, queryLocalId, 0, payload)
+            val result = withTimeoutOrNull(timeoutMs) { pending.deferred.await() }
+            if (result == null) {
+                val remoteId = pending.remoteId
+                if (remoteId > 0 && isRunning.get() && !s.isClosed) {
+                    runCatching { sendMessage(A_CLSE, queryLocalId, remoteId, ByteArray(0)) }
+                }
+            }
+            result
+        } catch (e: Exception) {
+            Log.w(TAG, "Query shell failed: ${e.message}")
+            null
+        } finally {
+            pendingQueries.remove(queryLocalId)
         }
     }
 
@@ -504,6 +569,9 @@ class AdbProtocolClient(
         videoStreamRemoteId = -1
         controlStreamLocalId = -1
         controlStreamRemoteId = -1
+
+        pendingQueries.values.forEach { it.deferred.complete(null) }
+        pendingQueries.clear()
 
         if (socketToClose != null) {
             Thread({

@@ -705,4 +705,100 @@ class ScreenOffAndFullscreenTest {
         try { server.close() } catch (_: Exception) {}
         serverThread.join(1000)
     }
+
+    @Test
+    fun legacyDecoderFastForwardsBacklogAtIdrKeyframeAndSignalsAdaptiveLag() {
+        val surface = android.view.Surface(android.graphics.SurfaceTexture(0))
+        var lagSignaled = false
+        val legacyDecoder = com.example.stream.H264Decoder(
+            surface = surface,
+            isLegacyDevice = true,
+            onAdaptiveLagSignal = { lagSignaled = true }
+        ) {}
+        val modernDecoder = com.example.stream.H264Decoder(
+            surface = surface,
+            isLegacyDevice = false
+        ) {}
+
+        assertEquals(40, legacyDecoder.maxQueueCapacityForTest())
+        assertEquals(90, modernDecoder.maxQueueCapacityForTest())
+
+        // Queue SPS + 12 P-frames (> legacy fastForwardThreshold of 6)
+        legacyDecoder.enqueueNalForTest(byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x67, 0x42), 7)
+        repeat(12) { idx ->
+            legacyDecoder.enqueueNalForTest(byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x41, idx.toByte()), 1)
+        }
+        assertEquals(13, legacyDecoder.queueSizeForTest())
+
+        // Fresh IDR keyframe arrives -> stale P-frames flushed while preserving SPS and queueing IDR
+        legacyDecoder.enqueueNalForTest(byteArrayOf(0x00, 0x00, 0x00, 0x01, 0x65, 0x88.toByte()), 5)
+        assertEquals(2, legacyDecoder.queueSizeForTest())
+        assertEquals(12L, legacyDecoder.droppedFramesForTest())
+        assertTrue("Expected adaptive lag callback to fire after >=12 backlog drops", lagSignaled)
+
+        surface.release()
+    }
+
+    @Test
+    fun android7WatchdogCatchesTricklePacketDecodeStallAtFourAndHalfSeconds() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = TvMirrorViewModel(app)
+        viewModel.applyWatchdogProfile(legacyAndroid7 = true)
+
+        assertEquals(1_500L, viewModel.watchdogPollIntervalMs)
+        assertEquals(4_500L, viewModel.decoderStallTimeoutMs)
+        assertEquals(9_000L, viewModel.totalSilenceFallbackTimeoutMs)
+
+        // Sparse trickle packets arriving every ~3.5s while decode stays frozen must NOT blind the watchdog
+        val trickleReason = viewModel.evaluateStreamHealth(
+            nowMs = 5_500L,
+            lastDataAtMs = 5_000L,
+            lastDecodedAtMs = 1_000L,
+            lastResetAtMs = 1_000L
+        )
+        assertTrue("Expected 4.5s decode stall with trickle data to trigger refresh", trickleReason != null)
+
+        // Healthy active decoding returns null
+        val healthyReason = viewModel.evaluateStreamHealth(
+            nowMs = 5_500L,
+            lastDataAtMs = 5_200L,
+            lastDecodedAtMs = 5_000L,
+            lastResetAtMs = 1_000L
+        )
+        assertEquals(null, healthyReason)
+
+        // Complete silence triggers fallback at 9s on Android 7
+        val silentReason = viewModel.evaluateStreamHealth(
+            nowMs = 10_000L,
+            lastDataAtMs = 1_000L,
+            lastDecodedAtMs = 1_000L,
+            lastResetAtMs = 1_000L
+        )
+        assertTrue("Expected 9s total silence fallback on Android 7", silentReason != null)
+    }
+
+    @Test
+    fun android7AdaptiveCaptureParamsStepDownWithoutMutatingSavedUserConfig() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = TvPreferencesManager(app)
+        val userConfig = StreamConfig(
+            resolution = com.example.model.StreamResolution.RES_1080P,
+            bitrateMbps = 6
+        )
+        val viewModel = TvMirrorViewModel(app)
+        viewModel.updateConfig(userConfig)
+
+        assertEquals(Triple(1920, 1080, 3), viewModel.computeEffectiveCaptureParams(userConfig, legacyDevice = true, stepLevel = 0))
+        assertEquals(Triple(1280, 720, 2), viewModel.computeEffectiveCaptureParams(userConfig, legacyDevice = true, stepLevel = 1))
+        assertEquals(Triple(854, 480, 2), viewModel.computeEffectiveCaptureParams(userConfig, legacyDevice = true, stepLevel = 2))
+        assertEquals(Triple(1920, 1080, 6), viewModel.computeEffectiveCaptureParams(userConfig, legacyDevice = false, stepLevel = 2))
+
+        // Saved user settings must remain completely untouched
+        assertEquals(com.example.model.StreamResolution.RES_1080P, prefs.getStreamConfig().resolution)
+        assertEquals(6, prefs.getStreamConfig().bitrateMbps)
+
+        // Restore default config
+        viewModel.updateConfig(StreamConfig())
+    }
 }
+
