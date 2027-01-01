@@ -67,6 +67,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.model.AspectRatioMode
 import com.example.model.ConnectionState
 import com.example.model.HdrFixMode
+import com.example.ui.theme.BrightGreen
 import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
@@ -277,7 +278,7 @@ fun MirroredVideoSurface(
                 label = "hdr_fix_border_color"
             )
             val dotColor by animateColorAsState(
-                targetValue = if (filterApplied) NeonCyan else TextMuted.copy(alpha = 0.7f),
+                targetValue = if (filterApplied) BrightGreen else SoftRed,
                 label = "hdr_fix_dot_color"
             )
             val label = when (uiState.hdrFixMode) {
@@ -303,16 +304,17 @@ fun MirroredVideoSurface(
                     .padding(8.dp)
                     .testTag("hdr_fix_button")
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(dotColor, CircleShape)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = label,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(dotColor, CircleShape)
+                        .testTag("hdr_fix_status_dot")
                 )
             }
         }
