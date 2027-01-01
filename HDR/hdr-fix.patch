@@ -1,0 +1,254 @@
+diff --git a/app/src/main/java/com/example/ui/components/HdrFix.kt b/app/src/main/java/com/example/ui/components/HdrFix.kt
+new file mode 100644
+index 0000000..ad8af22
+--- /dev/null
++++ b/app/src/main/java/com/example/ui/components/HdrFix.kt
+@@ -0,0 +1,68 @@
++package com.example.ui.components
++
++import android.graphics.ColorMatrix
++import android.graphics.ColorMatrixColorFilter
++import android.graphics.Paint
++import android.graphics.RenderEffect
++import android.graphics.RuntimeShader
++import android.os.Build
++import android.view.TextureView
++import androidx.annotation.RequiresApi
++
++/** Experimental correction for washed-out HDR video. TextureView only. */
++object HdrFix {
++    private const val SRC = """
++        uniform shader image;
++        uniform float gain;
++        uniform float lift;
++        uniform float gammaPow;
++        uniform float saturation;
++
++        half4 main(float2 p) {
++            half4 c = image.eval(p);
++            float3 y = clamp(float3(c.rgb) * gain * float3(1.01, 1.0, 1.02) + lift, 0.0, 1.0);
++            y = pow(y, float3(gammaPow));
++            float l = dot(y, float3(0.2126, 0.7152, 0.0722));
++            y = clamp(mix(float3(l), y, saturation), 0.0, 1.0);
++            return half4(half3(y), c.a);
++        }
++    """
++
++    fun apply(view: TextureView, enabled: Boolean) {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++            applyShader(view, enabled)
++        } else {
++            view.setLayerPaint(if (enabled) matrixPaint() else null)
++            view.invalidate()
++        }
++    }
++
++    // Android 7-12: linear approximation of the shader above
++    private fun matrixPaint() = Paint().apply {
++        colorFilter = ColorMatrixColorFilter(
++            ColorMatrix(
++                floatArrayOf(
++                    2.243f, -0.787f, -0.079f, 0f, -15.22f,
++                    -0.234f, 1.690f, -0.079f, 0f, -15.22f,
++                    -0.234f, -0.787f, 2.398f, 0f, -15.22f,
++                    0f, 0f, 0f, 1f, 0f
++                )
++            )
++        )
++    }
++
++    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
++    private fun applyShader(view: TextureView, enabled: Boolean) {
++        if (!enabled) {
++            view.setRenderEffect(null)
++            return
++        }
++        val shader = RuntimeShader(SRC).apply {
++            setFloatUniform("gain", 1.6f)
++            setFloatUniform("lift", 0.058f)
++            setFloatUniform("gammaPow", 1.65f)
++            setFloatUniform("saturation", 1.8f) // best fit was 2.0; eased for skin tones
++        }
++        view.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "image"))
++    }
++}
+diff --git a/app/src/main/java/com/example/ui/components/MirroredVideoSurface.kt b/app/src/main/java/com/example/ui/components/MirroredVideoSurface.kt
+index 91b7bd2..5db3ddd 100644
+--- a/app/src/main/java/com/example/ui/components/MirroredVideoSurface.kt
++++ b/app/src/main/java/com/example/ui/components/MirroredVideoSurface.kt
+@@ -1,7 +1,7 @@
+ package com.example.ui.components
+ 
+-import android.view.SurfaceHolder
+-import android.view.SurfaceView
++import android.graphics.SurfaceTexture
++import android.view.TextureView
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
+@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.runtime.rememberCoroutineScope
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+@@ -87,6 +88,7 @@ fun MirroredVideoSurface(
+ ) {
+     var tapRipplePos by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+     val coroutineScope = rememberCoroutineScope()
++    var hdrFixOn by rememberSaveable { mutableStateOf(false) }
+ 
+     // Immediately clear any residual touch indicator if touch is disabled
+     LaunchedEffect(uiState.streamConfig.touchEnabled) {
+@@ -165,27 +167,33 @@ fun MirroredVideoSurface(
+                 }
+                 .testTag("mirrored_video_surface")
+         ) {
++            // TextureView (not SurfaceView) so the HDR color filter can be applied to the video
+             AndroidView(
+                 factory = { ctx ->
+-                    SurfaceView(ctx).apply {
+-                        holder.addCallback(object : SurfaceHolder.Callback {
+-                            override fun surfaceCreated(holder: SurfaceHolder) {
+-                                onSurfaceCreated(holder.surface)
++                    TextureView(ctx).apply {
++                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
++                            private var surface: android.view.Surface? = null
++
++                            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
++                                surface = android.view.Surface(texture).also(onSurfaceCreated)
+                             }
+ 
+-                            override fun surfaceChanged(
+-                                holder: SurfaceHolder,
+-                                format: Int,
+-                                width: Int,
+-                                height: Int
+-                            ) {}
++                            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {}
+ 
+-                            override fun surfaceDestroyed(holder: SurfaceHolder) {
++                            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                                 onSurfaceDestroyed()
++                                surface?.release()
++                                surface = null
++                                return true
+                             }
+-                        })
++
++                            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {}
++                        }
+                     }
+                 },
++                update = { view ->
++                    HdrFix.apply(view, hdrFixOn)
++                },
+                 modifier = Modifier.fillMaxSize()
+             )
+ 
+@@ -250,6 +258,25 @@ fun MirroredVideoSurface(
+                 }
+             }
+         }
++
++        // Experimental HDR color correction toggle
++        if (uiState.connectionState == ConnectionState.CONNECTED_STREAMING &&
++            !uiState.isFullscreen
++        ) {
++            OutlinedButton(
++                onClick = { hdrFixOn = !hdrFixOn },
++                colors = ButtonDefaults.outlinedButtonColors(
++                    containerColor = DarkSurface.copy(alpha = 0.8f),
++                    contentColor = if (hdrFixOn) NeonCyan else TextSecondary
++                ),
++                modifier = Modifier
++                    .align(Alignment.TopStart)
++                    .padding(8.dp)
++                    .testTag("hdr_fix_button")
++            ) {
++                Text(if (hdrFixOn) "HDR Fix: On (Experimental)" else "HDR Fix: Off (Experimental)", fontSize = 11.sp)
++            }
++        }
+     }
+ }
+ 
+diff --git a/app/src/test/java/com/example/LandscapeSplitRemoteTest.kt b/app/src/test/java/com/example/LandscapeSplitRemoteTest.kt
+index c9e13e2..0dce6f3 100644
+--- a/app/src/test/java/com/example/LandscapeSplitRemoteTest.kt
++++ b/app/src/test/java/com/example/LandscapeSplitRemoteTest.kt
+@@ -185,7 +185,7 @@ class LandscapeSplitRemoteTest {
+ 
+     @Test
+     @Config(qualifiers = "w840dp-h420dp-land")
+-    fun landscapeFullscreenExitReturnsToSideBySideSplitWithoutRecreatingSurfaceView() {
++    fun landscapeFullscreenExitReturnsToSideBySideSplitWithoutRecreatingTextureView() {
+         val app = ApplicationProvider.getApplicationContext<Application>()
+         val prefs = TvPreferencesManager(app)
+         prefs.setHasSeenSetupGuide(true)
+@@ -208,18 +208,18 @@ class LandscapeSplitRemoteTest {
+         }
+         composeTestRule.waitForIdle()
+ 
+-        fun findSurfaceView(view: android.view.View?): android.view.SurfaceView? {
+-            if (view is android.view.SurfaceView) return view
++        fun findTextureView(view: android.view.View?): android.view.TextureView? {
++            if (view is android.view.TextureView) return view
+             if (view is android.view.ViewGroup) {
+                 for (i in 0 until view.childCount) {
+-                    findSurfaceView(view.getChildAt(i))?.let { return it }
++                    findTextureView(view.getChildAt(i))?.let { return it }
+                 }
+             }
+             return null
+         }
+ 
+-        val initialSurfaceView = findSurfaceView(rootAndroidView)
+-        assertTrue("Expected SurfaceView to be mounted initially", initialSurfaceView != null)
++        val initialTextureView = findTextureView(rootAndroidView)
++        assertTrue("Expected TextureView to be mounted initially", initialTextureView != null)
+ 
+         // Enter fullscreen in landscape
+         composeTestRule.onNodeWithTag("top_bar_fullscreen_button").performClick()
+@@ -228,11 +228,11 @@ class LandscapeSplitRemoteTest {
+         assertFalse(viewModel.uiState.value.isRemoteVisible)
+         composeTestRule.onNodeWithTag("tv_remote_panel").assertDoesNotExist()
+ 
+-        val fullscreenSurfaceView = findSurfaceView(rootAndroidView)
++        val fullscreenTextureView = findTextureView(rootAndroidView)
+         org.junit.Assert.assertSame(
+-            "SurfaceView must be preserved when entering landscape fullscreen",
+-            initialSurfaceView,
+-            fullscreenSurfaceView
++            "TextureView must be preserved when entering landscape fullscreen",
++            initialTextureView,
++            fullscreenTextureView
+         )
+ 
+         // Tap screen to reveal fullscreen_exit_button, then tap it to exit fullscreen
+@@ -241,7 +241,7 @@ class LandscapeSplitRemoteTest {
+         composeTestRule.onNodeWithTag("fullscreen_exit_button").assertIsDisplayed().performClick()
+         composeTestRule.waitForIdle()
+ 
+-        // Should cleanly exit fullscreen, stay streaming, preserve SurfaceView, and auto-open side-by-side remote
++        // Should cleanly exit fullscreen, stay streaming, preserve TextureView, and auto-open side-by-side remote
+         assertFalse(viewModel.uiState.value.isFullscreen)
+         assertTrue(viewModel.uiState.value.isRemoteVisible)
+         org.junit.Assert.assertEquals(
+@@ -249,11 +249,11 @@ class LandscapeSplitRemoteTest {
+             viewModel.uiState.value.connectionState
+         )
+ 
+-        val afterExitSurfaceView = findSurfaceView(rootAndroidView)
++        val afterExitTextureView = findTextureView(rootAndroidView)
+         org.junit.Assert.assertSame(
+-            "SurfaceView must NOT be recreated when exiting landscape fullscreen",
+-            initialSurfaceView,
+-            afterExitSurfaceView
++            "TextureView must NOT be recreated when exiting landscape fullscreen",
++            initialTextureView,
++            afterExitTextureView
+         )
+ 
+         val videoBounds = composeTestRule.onNodeWithTag("mirrored_video_surface").assertIsDisplayed().getBoundsInRoot()
